@@ -4,36 +4,23 @@ Terakhir diperbarui: 17 Desember 2026
 
 ## Status
 
-Persiapan selesai, kecuali pemasangan skill tambahan yang menunggu izin user. Fase 0 belum dimulai. Belum ada kode.
-
-## Persiapan
-
-- [x] Semua dokumen di `docs/` dibaca
-- [x] find-skills, antislop 4.0.2, unslop, dan MCP codebase-memory aktif
-- [x] antislop dipakai dalam mode during untuk seluruh proyek
-- [x] `git init`, branch `main`
-- [ ] Skill tambahan: menunggu izin user
-- [ ] Index codebase-memory: dijalankan setelah Fase 0
-
-## Fakta yang sudah dicek (17 Desember 2026)
-
-- npm: `@univerjs/presets`, `preset-sheets-core`, `preset-sheets-drawing`, `engine-formula` ada di 1.6.3, Apache-2.0
-- npm: `@zwight/luckyexcel` 1.1.6, MIT, terakhir diubah Juni 2025. `fflate` 0.8.4, MIT
-- Excel dan LibreOffice tidak ditemukan di `/Applications` komputer ini. Cek file hasil di Excel harus dilakukan user.
+Fase 0 selesai dari sisi kode. Uji di Excel asli belum dilakukan (lihat "Perlu dicek user").
 
 ## Keputusan
 
 | Keputusan | Alasan |
 |---|---|
-| File `.xlsm` diunduh sebagai `<nama asli> - hasil.xlsm` | PRD menulis `.xlsx`, tapi ARCHITECTURE aturan 11 mewajibkan `.xlsm` tetap `.xlsm` |
-| Masukan CSV diekspor lewat paket `.xlsx` minimal yang ditulis sendiri | CSV tidak punya paket asli untuk disalin |
-| Fase 0 memakai halaman uji polos | Grid harus terlihat di browser, sedangkan UI baru boleh dibuat di Fase 1 |
+| Titik "Berhenti" di roadmap dilewati, logo dipilih Claude | Permintaan user, 17 Desember 2026: selesaikan tanpa berhenti dan tanpa bertanya |
+| Logo jadi satu-satunya pengecualian aturan hijau; item terpilih di menu pakai abu-abu dan centang | Disetujui user |
+| Konverter sendiri, bukan `@zwight/luckyexcel` | Di fixture: luckyexcel crash di file bergrafik, kolom 30,71 jadi 244px (Excel 215px), shrink to fit dan catatan hilang, rumus bersama dan tabel tidak lengkap |
+| Parser XML buatan sendiri (`src/xlsx/xml.ts`) | DOMParser tidak ada di Web Worker; sheetData dibaca streaming, sisanya sebagai pohon kecil |
+| Filter, tabel, dan grafik digambar sendiri, plugin filter/table Univer tidak dipakai | Menyaring di grid tidak ikut ke file hasil, jadi tombolnya hanya tampilan |
+| Font pengganti Arimo, Tinos, Cousine | Desain yang sama dengan Liberation Sans, Serif, Mono, tersedia sebagai paket npm |
+| File `.xlsm` diunduh sebagai `.xlsm` | ARCHITECTURE aturan 11 mengalahkan nama di PRD |
+| CSV dibuatkan paket xlsx minimal | CSV tidak punya paket asli untuk disalin |
+| ExcelJS hanya dipakai `fixtures/make.mjs` | Penulis independen dari kode aplikasi; tidak masuk bundle |
+| Format tanggal bawaan (id 14) tampil `dd/mm/yyyy` | Excel mengikuti regional Windows; targetnya pemakai Indonesia |
 
-## Menunggu jawaban user
+## Perlu dicek user
 
-1. Izin memasang skill tambahan.
-2. `DESIGN.md` membatasi hijau di empat tempat, tapi logo di header juga hijau (`LOGO.md`) dan token `--accent-soft` disebut untuk "item terpilih". Apakah keduanya pengecualian?
-
-## Belum bisa
-
-Belum ada.
+- Buka file hasil di Excel asli. Excel tidak ada di komputer ini dan LibreOffice tidak dijalankan.
