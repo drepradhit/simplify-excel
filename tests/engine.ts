@@ -8,6 +8,8 @@ import '@univerjs/sheets/facade';
 import '@univerjs/engine-formula/facade';
 import '@univerjs/sheets-formula/facade';
 
+import { fixEngine } from '../src/grid/engine-fixes';
+
 export function createEngine(data: Partial<IWorkbookData>) {
   const univer = new Univer({ locale: LocaleType.EN_US, locales: { [LocaleType.EN_US]: {} }, logLevel: LogLevel.SILENT });
   univer.registerPlugin(UniverFormulaEnginePlugin);
@@ -15,5 +17,6 @@ export function createEngine(data: Partial<IWorkbookData>) {
   univer.registerPlugin(UniverSheetsFormulaPlugin, { initialFormulaComputing: CalculationMode.NO_CALCULATION });
   const api = FUniver.newAPI(univer);
   const book = api.createWorkbook(data);
+  fixEngine(univer.__getInjector());
   return { univer, api, book };
 }

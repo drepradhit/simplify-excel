@@ -175,6 +175,7 @@ export function setOverride(o: Override | null) {
   if (state.action) { const keep = state.input; chooseAction(state.action); const cols = new Set(state.table?.columns.map((k) => k.c)); const ok = Object.entries(keep).filter(([k, v]) => { const f = state.action!.fields[k]; return f && (f.kind === 'col' && f.from !== 'other' ? cols.has(v) : f.kind === 'cols' && f.from !== 'other' ? (v as number[]).every((x) => cols.has(x)) : f.kind !== 'conds'); }); setInput(Object.fromEntries(ok)); }
 }
 
+export const outputOf = (a: ActionDef) => (typeof a.output === 'function' ? a.output(state.input, state.table ? makeCtx() : null) : a.output);
 const needsOther = (a: ActionDef) => Object.values(a.fields).some((f) => f.kind === 'table');
 /** Pembacaan ulang tabel tidak boleh ikut membaca preview yang sedang tampil, jadi Ctx dibuat setelah preview dicabut. */
 const makeCtx = () => new Ctx(source, state.table!, state.other ? detect(state.other) : null, state.excel);
@@ -275,7 +276,7 @@ function remark() { if (state.preview) grid?.mark(state.preview.plan.marks); }
 function settleSpill(P: Plan) {
   for (const p of P.patches) if (p.type === 'setCell' && p.spill) {
     const s = grid!.spill(p.sheet, p.r, p.c); if (!s) continue; p.spill = s;
-    const m = P.marks.find((x) => x.sheet === p.sheet); if (m) { m.r2 = Math.max(p.r + s.rows - 1, m.r1); m.c2 = Math.max(m.c2, p.c + s.cols - 1); }
+    const m = P.marks.find((x) => x.sheet === p.sheet); if (m) { m.r2 = Math.max(p.r + s.rows - 1, m.r1); m.c2 = Math.max(m.c2, p.c + s.cols - 1); if (P.patches.some((x) => x.type === 'addSheet' && x.name === p.sheet)) for (let k = m.c1; k <= m.c2; k++) if (!P.patches.some((x) => x.type === 'setColumnWidth' && x.sheet === p.sheet && x.c === k)) P.patches.push({ type: 'setColumnWidth', sheet: p.sheet, c: k, px: 64 }); }
   }
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { loadFunctions, useCatalog } from '../app/catalog';
 import { search } from '../app/search';
-import { again, announce, applyPreview, arm, cancelPick, chooseAction, fix, getState, importSecond, isPreviewSheet, setDest, setExcel, setSep, setSource, useSession, type State } from '../app/session';
+import { again, announce, applyPreview, arm, cancelPick, chooseAction, fix, getState, importSecond, isPreviewSheet, outputOf, setDest, setExcel, setSep, setSource, useSession, type State } from '../app/session';
 import type { ActionDef } from '../actions/types';
 import { localizeFormula } from '../xlsx/formula';
 import { a1 } from '../xlsx/ref';
@@ -42,7 +42,7 @@ function Sentence({ action }: { action: ActionDef }) {
     <>
       <div className="sentence">
         {text.split(/(\{\w+\})/).map((part, i) => { const k = /^\{(\w+)\}$/.exec(part)?.[1]; if (!k) return <span key={i}>{part}</span>; if (!visible(k)) return null; return live && k in s.input ? <FieldControl key={i} name={k} field={action.fields[k]!} /> : <b key={i} className="blank">{action.fields[k]!.label.toLowerCase()}</b>; })}
-        {live && action.output !== 'sheet' && action.id !== 'total-row' && <Destination action={action} />}
+        {live && outputOf(action) !== 'sheet' && action.id !== 'total-row' && <Destination action={action} />}
       </div>
       {live && rest.length > 0 && <div className="params">{rest.map((k) => { const f = action.fields[k]!; return <div className="param" key={k}><span className="param-label">{f.label}{f.optional && <small> boleh kosong</small>}</span>{k in s.input && <FieldControl name={k} field={f} />}</div>; })}</div>}
     </>
@@ -50,7 +50,7 @@ function Sentence({ action }: { action: ActionDef }) {
 }
 function Destination({ action }: { action: ActionDef }) {
   const { dest, input, active } = useSession(), picking = dest.type === 'cell';
-  const options = action.output === 'column' ? [{ id: 'auto', label: 'kolom baru di kanan' }, ...(action.over && input[action.over] !== null ? [{ id: 'over', label: 'kolom asalnya', hint: 'isi lamanya diganti' }] : [])] : [{ id: 'auto', label: 'samping tabel' }, { id: 'sheet', label: 'sheet baru' }, { id: 'cell', label: 'sel pilihan', hint: 'klik satu sel kosong di grid' }];
+  const options = outputOf(action) === 'column' ? [{ id: 'auto', label: 'kolom baru di kanan' }, ...(action.over && input[action.over] !== null ? [{ id: 'over', label: 'kolom asalnya', hint: 'isi lamanya diganti' }] : [])] : [{ id: 'auto', label: 'samping tabel' }, { id: 'sheet', label: 'sheet baru' }, { id: 'cell', label: 'sel pilihan', hint: 'klik satu sel kosong di grid' }];
   if (options.length < 2) return <span>. Hasilnya di <b className="fixed">kolom baru</b>.</span>;
   return (
     <span>. Taruh di <Combobox inline label="Tempat hasil" placeholder="pilih tempat" options={options} value={dest.type} text={picking ? `sel ${a1((dest as { r: number }).r, (dest as { c: number }).c)}` : undefined}
@@ -101,6 +101,7 @@ export function Panel({ onClose }: { onClose: () => void }) {
           <section className="work" aria-live="off">
             <h1>{action.label}</h1>
             {action.fn && <p className="fn-name"><code>{action.fn.name}</code>{action.minExcel && +action.minExcel > 2007 && <span> tersedia mulai Excel {action.minExcel}</span>}</p>}
+            {action.fn?.about && <p className="fn-about">{action.fn.about}{action.fn.example && <span className="muted"> Contoh: <code>{localizeFormula(action.fn.example, s.sep)}</code> hasilnya <code>{action.fn.result!.replace('.', s.sep === ';' ? ',' : '.')}</code></span>}</p>}
             {action.fn?.limited ? <p className="note">Belum bisa dipakai di sini: {action.fn.limited}. Kalau rumus ini sudah ada di filemu, isinya tetap aman dan nilai terakhirnya tetap tampil.</p> : s.applied ? (
               <div className="applied"><p>{s.applied}</p><p className="muted">Filenya siap di-download, atau lanjut ke pekerjaan lain.</p><button type="button" className="btn" onClick={again}>Pakai lagi</button></div>
             ) : (

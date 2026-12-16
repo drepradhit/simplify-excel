@@ -31,6 +31,7 @@ import '@univerjs/preset-sheets-data-validation/lib/index.css';
 import '@univerjs/preset-sheets-drawing/lib/index.css';
 import '@univerjs/preset-sheets-hyper-link/lib/index.css';
 import '@univerjs/preset-sheets-note/lib/index.css';
+import { fixEngine } from './engine-fixes';
 import type { CellStyle, Patch, Scalar, SetCell } from '../xlsx/patch/types';
 import { colName } from '../xlsx/ref';
 
@@ -94,7 +95,10 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
       UniverSheetsConditionalFormattingPreset(),
       UniverSheetsDataValidationPreset({ showEditOnDropdown: false, showSearchOnDropdown: false }),
       UniverSheetsDrawingPreset(),
-      UniverSheetsHyperLinkPreset(),
+      // Rumus HYPERLINK() di file orang lain bisa berisi alamat javascript:
+      UniverSheetsHyperLinkPreset({
+        urlHandler: { navigateToOtherWebsite: (url) => void (/^(https?:|mailto:)/i.test(url) && window.open(url, '_blank', 'noopener,noreferrer')) },
+      }),
       UniverSheetsNotePreset(),
     ],
   });
@@ -127,6 +131,7 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
     ((drawsFilters = true),
     hideInvalidMarks(),
     listenSelection(),
+    fixEngine(injector),
     // Excel tidak menampilkan keterangan error waktu kursor lewat di atas sel
     (injector.get(CellAlertManagerService).showAlert = () => undefined),
     injector.get(SheetInterceptorService).intercept(INTERCEPTOR_POINT.CELL_CONTENT, {
@@ -472,7 +477,10 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
     },
     value(sheet: string, r: number, c: number): Scalar {
       const s = wb().getSheetByName(sheet);
-      return s ? ((s.getRange(r, c).getValue() as Scalar) ?? null) : null;
+      if (!s) return null;
+      // HYPERLINK() disimpan mesin sebagai rich text
+      const rich = sheetByName(sheet)?.cellData?.[r]?.[c]?.p?.body?.dataStream;
+      return (s.getRange(r, c).getValue() as Scalar) ?? rich?.replace(/\r\n$/, '') ?? null;
     },
     /** Ukuran hasil melebar dari rumus dynamic array di sel ini. */
     spill(sheet: string, r: number, c: number): { rows: number; cols: number } | null {

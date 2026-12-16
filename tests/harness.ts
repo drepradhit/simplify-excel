@@ -34,7 +34,7 @@ export async function calculate(src: Source, patches: Patch[]) {
   const E = createEngine({ id: 'b', sheetOrder: [...ids.values()], sheets }), F = E.api.getFormula();
   if (patches.some((p) => p.type === 'setCell' && p.f && !p.precomputed)) { const done = F.onCalculationResultApplied(60000); F.executeCalculation(); await done; }
   const arrays = (E.univer.__getInjector().get(FormulaDataModel) as any).getArrayFormulaCellData()?.b ?? {}, snap = E.book.save();
-  const get = (sheet: string, r: number, c: number): Scalar => { const id = ids.get(sheet)!, x = snap.sheets[id]?.cellData?.[r]?.[c] as any, a = arrays[id]?.[r]?.[c]; const y = a?.v !== undefined && (x?.v === undefined || x?.v === null) ? a : x; return y?.v === undefined || y.v === null ? null : y.t === 3 ? +y.v === 1 || y.v === true : y.v; };
+  const get = (sheet: string, r: number, c: number): Scalar => { const id = ids.get(sheet)!, x = snap.sheets[id]?.cellData?.[r]?.[c] as any, a = arrays[id]?.[r]?.[c]; const y = a?.v !== undefined && (x?.v === undefined || x?.v === null) ? a : x; const rich = y?.p?.body?.dataStream; if (rich && (y.v === undefined || y.v === null)) return String(rich).replace(/\r\n$/, ''); return y?.v === undefined || y.v === null ? null : y.t === 3 ? +y.v === 1 || y.v === true : y.v; };
   return { get, dispose: () => E.univer.dispose() };
 }
 

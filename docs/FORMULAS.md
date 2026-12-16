@@ -177,7 +177,7 @@ Rumus di bawah adalah pola. `[Kolom]` diganti rentang sebenarnya. `X`, `Y`, `n` 
 
 # Bagian B: semua fungsi Excel
 
-Daftar ini diambil dari mesin hitung Univer `1.6.3` dan dicek mana yang punya implementasi. **499 fungsi didukung**, 25 terbatas. Nama yang cuma ada di Univer atau Google Sheets sudah dikeluarkan, karena bakal error di Excel: ARRAY_CONSTRAIN, AVERAGE.WEIGHTED, EPOCHTODATE, FLATTEN, ISBETWEEN, ISDATE, ISEMAIL, ISURL, MARGINOFERROR, REGEXMATCH, ROUNDBANK, TO_DATE.
+Daftar ini diambil dari mesin hitung Univer `1.6.3` dan dicek mana yang punya implementasi. **496 fungsi didukung**, 31 terbatas. Nama yang cuma ada di Univer atau Google Sheets sudah dikeluarkan, karena bakal error di Excel: ARRAY_CONSTRAIN, AVERAGE.WEIGHTED, EPOCHTODATE, FLATTEN, ISBETWEEN, ISDATE, ISEMAIL, ISURL, MARGINOFERROR, REGEXMATCH, ROUNDBANK, TO_DATE.
 
 Microsoft terus nambah fungsi. Di awal Fase 5, cocokkan daftar ini dengan halaman "Excel functions (alphabetical)" di support.microsoft.com, lalu tambahkan yang kurang ke kelompok didukung atau terbatas.
 
@@ -219,9 +219,9 @@ ACCRINT, ACCRINTM, AMORDEGRC, AMORLINC, COUPDAYBS, COUPDAYS, COUPDAYSNC, COUPNCD
 
 CELL, ERROR.TYPE, ISBLANK, ISERR, ISERROR, ISEVEN, ISFORMULA, ISLOGICAL, ISNA, ISNONTEXT, ISNUMBER, ISODD, ISREF, ISTEXT, N, NA, SHEET, SHEETS, TYPE
 
-### Teknik (57)
+### Teknik (54)
 
-BESSELI, BESSELJ, BESSELK, BESSELY, BIN2DEC, BIN2HEX, BIN2OCT, BITAND, BITLSHIFT, BITOR, BITRSHIFT, BITXOR, COMPLEX, CONVERT, DEC2BIN, DEC2HEX, DEC2OCT, DELTA, ERF, ERF.PRECISE, ERFC, ERFC.PRECISE, GESTEP, HEX2BIN, HEX2DEC, HEX2OCT, IMABS, IMAGINARY, IMARGUMENT, IMCONJUGATE, IMCOS, IMCOSH, IMCOT, IMCOTH, IMCSC, IMCSCH, IMDIV, IMEXP, IMLN, IMLOG, IMLOG10, IMLOG2, IMPOWER, IMPRODUCT, IMREAL, IMSEC, IMSECH, IMSIN, IMSINH, IMSQRT, IMSUB, IMSUM, IMTAN, IMTANH, OCT2BIN, OCT2DEC, OCT2HEX
+BESSELI, BESSELJ, BESSELK, BESSELY, BIN2DEC, BIN2HEX, BIN2OCT, BITAND, BITLSHIFT, BITOR, BITRSHIFT, BITXOR, COMPLEX, CONVERT, DEC2BIN, DEC2HEX, DEC2OCT, DELTA, ERF, ERF.PRECISE, ERFC, ERFC.PRECISE, GESTEP, HEX2BIN, HEX2DEC, HEX2OCT, IMABS, IMAGINARY, IMARGUMENT, IMCONJUGATE, IMCOS, IMCOSH, IMCOT, IMCSC, IMCSCH, IMDIV, IMEXP, IMLN, IMLOG10, IMLOG2, IMPOWER, IMPRODUCT, IMREAL, IMSEC, IMSECH, IMSIN, IMSINH, IMSQRT, IMSUB, IMSUM, IMTAN, OCT2BIN, OCT2DEC, OCT2HEX
 
 ### Database (12)
 
@@ -235,7 +235,7 @@ ENCODEURL, FILTERXML
 
 BETADIST, BETAINV, BINOMDIST, CHIDIST, CHIINV, CHITEST, CONFIDENCE, COVAR, CRITBINOM, EXPONDIST, FDIST, FINV, FTEST, GAMMADIST, GAMMAINV, HYPGEOMDIST, LOGINV, LOGNORMDIST, MODE, NEGBINOMDIST, NORMDIST, NORMINV, NORMSDIST, NORMSINV, PERCENTILE, PERCENTRANK, POISSON, QUARTILE, RANK, STDEV, STDEVP, TDIST, TINV, TTEST, VAR, VARP, WEIBULL, ZTEST
 
-### Terbatas (25)
+### Terbatas (31)
 
 Tetap muncul di pencarian dengan alasannya. Rumus yang sudah ada di file user tetap aman, dan preview-nya pakai nilai terakhir yang disimpan Excel.
 
@@ -250,14 +250,20 @@ Tetap muncul di pencarian dengan alasannya. Rumus yang sudah ada di file user te
 | CUBESETCOUNT | butuh koneksi ke server OLAP |
 | CUBEVALUE | butuh koneksi ke server OLAP |
 | DETECTLANGUAGE | butuh layanan Microsoft |
+| ENTITY | butuh tipe data tertaut Microsoft |
 | EUROCONVERT | butuh add-in Euro Currency Tools |
 | FIELDVALUE | butuh tipe data tertaut Microsoft |
 | FORECAST.ETS | belum ada di mesin hitung |
 | FORECAST.ETS.CONFINT | belum ada di mesin hitung |
 | FORECAST.ETS.SEASONALITY | belum ada di mesin hitung |
 | FORECAST.ETS.STAT | belum ada di mesin hitung |
+| FORMATNUMBER | belum ada di mesin hitung |
+| IMCOTH | hanya ada di Google Sheets, di Excel jadi #NAME? |
+| IMLOG | hanya ada di Google Sheets, di Excel jadi #NAME? |
+| IMTANH | hanya ada di Google Sheets, di Excel jadi #NAME? |
 | INFO | membaca lingkungan Excel |
 | ISOMITTED | hanya bermakna di dalam LAMBDA |
+| JIS | hanya ada di Excel bahasa Jepang, pakai DBCS |
 | PHONETIC | khusus teks Jepang, belum ada di mesin hitung |
 | PIVOTBY | belum ada di mesin hitung |
 | REGISTER.ID | memanggil DLL |

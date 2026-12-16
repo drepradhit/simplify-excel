@@ -55,14 +55,15 @@ export type Out = { kind: 'column'; columns: OutCol[] } | { kind: 'cells'; items
 export interface Fix { label: string; run: { type: 'toNumber'; c: number; style: 'id' | 'en'; sheet: string } | { type: 'toDate'; c: number; order: 'dmy' | 'mdy'; sheet: string } | { type: 'unmerge' } }
 export interface Issue { level: 'error' | 'warn'; text: string; field?: string; fixes?: Fix[] }
 
+export type OutputKind = 'column' | 'cell' | 'sheet';
 export interface ActionDef {
   id: string; category: CategoryId | `fn:${string}`; label: string; keywords: string[];
   /** Kalimat isian. {nama} diganti kontrol sesuai fields. */
   sentence: string | ((i: Input) => string);
   fields: Record<string, Field>;
-  output: 'column' | 'cell' | 'sheet';
+  output: OutputKind | ((i: Input, c: Ctx | null) => OutputKind);
   /** Ada kalau aksinya dibuat dari satu fungsi Excel. limited berisi alasan kenapa belum bisa dipakai. */
-  fn?: { name: string; limited?: string };
+  fn?: { name: string; limited?: string; about?: string; example?: string; result?: string };
   minExcel?: MinExcel;
   /** Kolom yang boleh ditimpa dengan nilai hasil. */
   over?: string;

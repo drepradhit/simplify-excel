@@ -1,0 +1,57 @@
+const DIGITS = 'panjang minimal:s?', Z = 'bilangan kompleks:s';
+export default String.raw`
+BESSELI||Fungsi Bessel In|Fungsi Bessel termodifikasi jenis pertama.|x:s;orde:s|=BESSELI(1.5,1)|0.981666428
+BESSELJ||Fungsi Bessel Jn|Fungsi Bessel jenis pertama.|x:s;orde:s|=BESSELJ(1.9,2)|0.329925829
+BESSELK||Fungsi Bessel Kn|Fungsi Bessel termodifikasi jenis kedua.|x:s;orde:s|=BESSELK(1.5,1)|0.277387804
+BESSELY||Fungsi Bessel Yn|Fungsi Bessel jenis kedua.|x:s;orde:s|=BESSELY(2.5,1)|0.145918138
+BIN2DEC||Biner ke desimal|Mengubah angka biner jadi angka biasa.|angka biner:s|=BIN2DEC(1100100)|100
+BIN2HEX||Biner ke heksadesimal|Mengubah angka biner jadi heksadesimal.|angka biner:s;${DIGITS}|=BIN2HEX(11111011,4)|"00FB"
+BIN2OCT||Biner ke oktal|Mengubah angka biner jadi oktal.|angka biner:s;${DIGITS}|=BIN2OCT(1001,3)|"011"
+BITAND|2013|DAN per bit|Membandingkan dua angka bit demi bit dengan DAN.|angka pertama:s;angka kedua:s|=BITAND(13,25)|9
+BITLSHIFT|2013|Geser bit ke kiri|Menggeser bit angka ke kiri.|angka:s;banyak geseran:s|=BITLSHIFT(4,2)|16
+BITOR|2013|ATAU per bit|Membandingkan dua angka bit demi bit dengan ATAU.|angka pertama:s;angka kedua:s|=BITOR(23,10)|31
+BITRSHIFT|2013|Geser bit ke kanan|Menggeser bit angka ke kanan.|angka:s;banyak geseran:s|=BITRSHIFT(13,2)|3
+BITXOR|2013|XOR per bit|Membandingkan dua angka bit demi bit dengan XOR.|angka pertama:s;angka kedua:s|=BITXOR(5,3)|6
+COMPLEX||Susun bilangan kompleks|Menggabung bagian nyata dan imajiner jadi bilangan kompleks.|bagian nyata:s;bagian imajiner:s;akhiran:o{"i"=i,"j"=j}|=COMPLEX(3,4,"i")|"3+4i"
+CONVERT||Ubah satuan|Mengubah angka dari satu satuan ke satuan lain, misalnya "lbm" ke "kg" atau "mi" ke "km".|angka:s;dari satuan:s;ke satuan:s|=CONVERT(1,"lbm","kg")|0.4535924
+DEC2BIN||Desimal ke biner|Mengubah angka biasa jadi biner.|angka:s;${DIGITS}|=DEC2BIN(9,4)|"1001"
+DEC2HEX||Desimal ke heksadesimal|Mengubah angka biasa jadi heksadesimal.|angka:s;${DIGITS}|=DEC2HEX(100,4)|"0064"
+DEC2OCT||Desimal ke oktal|Mengubah angka biasa jadi oktal.|angka:s;${DIGITS}|=DEC2OCT(58,3)|"072"
+DELTA||Dua angka sama?|Hasilnya 1 kalau dua angka sama dan 0 kalau beda.|angka pertama:s;angka kedua:s?|=DELTA(5,4)|0
+ERF||Fungsi error|Integral fungsi error dari nol atau di antara dua batas.|batas bawah:s;batas atas:s?|=ERF(0.745)|0.70792892
+ERF.PRECISE|2010|Fungsi error, versi teliti|Integral fungsi error dari nol sampai x.|x:s|=ERF.PRECISE(0.745)|0.70792892
+ERFC||Pelengkap fungsi error|Satu dikurangi fungsi error.|x:s|=ERFC(1)|0.15729921
+ERFC.PRECISE|2010|Pelengkap fungsi error, versi teliti|Satu dikurangi fungsi error.|x:s|=ERFC.PRECISE(1)|0.15729921
+GESTEP||Melewati ambang?|Hasilnya 1 kalau angka sama atau lebih besar dari ambang, dan 0 kalau tidak.|angka:s;ambang:s?|=GESTEP(5,4)|1
+HEX2BIN||Heksadesimal ke biner|Mengubah heksadesimal jadi biner.|angka heksadesimal:s;${DIGITS}|=HEX2BIN("F",8)|"00001111"
+HEX2DEC||Heksadesimal ke desimal|Mengubah heksadesimal jadi angka biasa.|angka heksadesimal:s|=HEX2DEC("A5")|165
+HEX2OCT||Heksadesimal ke oktal|Mengubah heksadesimal jadi oktal.|angka heksadesimal:s;${DIGITS}|=HEX2OCT("F",3)|"017"
+IMABS||Nilai mutlak bilangan kompleks|Jarak bilangan kompleks dari nol.|${Z}|=IMABS("5+12i")|13
+IMAGINARY||Bagian imajiner|Mengambil bagian imajiner bilangan kompleks.|${Z}|=IMAGINARY("3+4i")|4
+IMARGUMENT||Sudut bilangan kompleks|Sudut dalam radian.|${Z}|=IMARGUMENT("3+4i")|0.92729522
+IMCONJUGATE||Konjugat bilangan kompleks|Membalik tanda bagian imajiner.|${Z}|=IMCONJUGATE("3+4i")|"3-4i"
+IMCOS||Cosinus bilangan kompleks|Cosinus dari bilangan kompleks.|${Z}|=IMCOS("1+i")|"0.833730025131149-0.988897705762865i"
+IMCOSH|2013|Cosinus hiperbolik bilangan kompleks|Cosinus hiperbolik dari bilangan kompleks.|${Z}|=IMCOSH("4+3i")|"-27.0349456030742+3.85115333481178i"
+IMCOT|2013|Cotangen bilangan kompleks|Cotangen dari bilangan kompleks.|${Z}|=IMCOT("4+3i")|"0.00490118239430447-0.999266927805902i"
+IMCSC|2013|Cosecan bilangan kompleks|Cosecan dari bilangan kompleks.|${Z}|=IMCSC("4+3i")|"-0.0754898329158637+0.0648774713706355i"
+IMCSCH|2013|Cosecan hiperbolik bilangan kompleks|Cosecan hiperbolik dari bilangan kompleks.|${Z}|=IMCSCH("4+3i")|"-0.036275889628626-0.0051744731840194i"
+IMDIV||Bagi bilangan kompleks|Membagi dua bilangan kompleks.|yang dibagi:s;pembagi:s|=IMDIV("-238+240i","10+24i")|"5+12i"
+IMEXP||Pangkat e bilangan kompleks|Menghitung e pangkat bilangan kompleks.|${Z}|=IMEXP("1+i")|"1.46869393991589+2.28735528717884i"
+IMLN||Logaritma natural bilangan kompleks|Logaritma berbasis e.|${Z}|=IMLN("3+4i")|"1.6094379124341+0.927295218001612i"
+IMLOG10||Logaritma basis 10 bilangan kompleks|Logaritma berbasis 10.|${Z}|=IMLOG10("3+4i")|"0.698970004336019+0.402719196273373i"
+IMLOG2||Logaritma basis 2 bilangan kompleks|Logaritma berbasis 2.|${Z}|=IMLOG2("3+4i")|"2.32192809488736+1.33780421245098i"
+IMPOWER||Pangkat bilangan kompleks|Bilangan kompleks dipangkatkan.|${Z};pangkat:s|=IMPOWER("2+3i",3)|"-46+9i"
+IMPRODUCT||Kalikan bilangan kompleks|Mengalikan beberapa bilangan kompleks.|bilangan kompleks:s+|=IMPRODUCT("3+4i","5-3i")|"27+11i"
+IMREAL||Bagian nyata|Mengambil bagian nyata bilangan kompleks.|${Z}|=IMREAL("6-9i")|6
+IMSEC|2013|Secan bilangan kompleks|Secan dari bilangan kompleks.|${Z}|=IMSEC("4+3i")|"-0.0652940278579471-0.0752249603027732i"
+IMSECH|2013|Secan hiperbolik bilangan kompleks|Secan hiperbolik dari bilangan kompleks.|${Z}|=IMSECH("4+3i")|"-0.0362534969158689-0.00516434460775318i"
+IMSIN||Sinus bilangan kompleks|Sinus dari bilangan kompleks.|${Z}|=IMSIN("4+3i")|"-7.61923172032141-6.548120040911i"
+IMSINH|2013|Sinus hiperbolik bilangan kompleks|Sinus hiperbolik dari bilangan kompleks.|${Z}|=IMSINH("4+3i")|"-27.0168132580039+3.85373803791938i"
+IMSQRT||Akar bilangan kompleks|Akar kuadrat bilangan kompleks.|${Z}|=IMSQRT("1+i")|"1.09868411346781+0.455089860562227i"
+IMSUB||Kurangi bilangan kompleks|Selisih dua bilangan kompleks.|yang dikurangi:s;pengurang:s|=IMSUB("13+4i","5+3i")|"8+i"
+IMSUM||Jumlahkan bilangan kompleks|Menjumlahkan beberapa bilangan kompleks.|bilangan kompleks:s+|=IMSUM("3+4i","5-3i")|"8+i"
+IMTAN|2013|Tangen bilangan kompleks|Tangen dari bilangan kompleks.|${Z}|=IMTAN("4+3i")|"0.00490825806749606+1.00070953606723i"
+OCT2BIN||Oktal ke biner|Mengubah angka oktal jadi biner.|angka oktal:s;${DIGITS}|=OCT2BIN(3,3)|"011"
+OCT2DEC||Oktal ke desimal|Mengubah angka oktal jadi angka biasa.|angka oktal:s|=OCT2DEC(54)|44
+OCT2HEX||Oktal ke heksadesimal|Mengubah angka oktal jadi heksadesimal.|angka oktal:s;${DIGITS}|=OCT2HEX(100,4)|"0040"
+`;
