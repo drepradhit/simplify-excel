@@ -9,7 +9,7 @@ type Opt = { optional?: boolean; when?: (i: any) => boolean };
 export const numCol = (label = 'Kolom angka', match?: RegExp, o: Opt = {}): Field => ({ kind: 'col', type: 'number', label, match, ...o });
 export const dateCol = (label = 'Kolom tanggal', match?: RegExp, o: Opt = {}): Field => ({ kind: 'col', type: 'date', label, match, ...o });
 export const anyCol = (label = 'Kolom', match?: RegExp, o: Opt = {}): Field => ({ kind: 'col', label, match, ...o });
-export const otherCol = (label: string, o: Opt = {}): Field => ({ kind: 'col', from: 'other', label, ...o });
+export const otherCol = (label: string, same?: string): Field => ({ kind: 'col', from: 'other', label, same });
 
 export const RE = {
   total: /total|jumlah harga|omzet|omset|nilai|nominal|diterima|amount|sales|penjualan/i, qty: /^(jumlah|qty|kuantitas|quantity|banyak|unit|pcs)/i, price: /harga|price|tarif/i,
@@ -34,12 +34,13 @@ export function groupSheet(c: Ctx, name: string, group: number, cols: { title: s
 }
 
 /** Salin baris pilihan ke sheet baru lengkap dengan headernya. */
+const widthsOf = (c: Ctx, cols: number[]) => { const d = c.src.data(c.t.sheet); return d?.columnData ? cols.map((k) => Math.max(40, d.columnData[k]?.w ?? d.defaultColumnWidth ?? 64)) : undefined; };
 export function rowsSheet(c: Ctx, name: string, rows: number[], cols = c.table.columns.map((x) => x.c)): OutSheet {
-  return { name, rows: [cols.map((k) => c.copy(c.table.header, k)).map((h, j) => ({ ...h, v: h.v ?? c.name(cols[j]!) })), ...rows.map((r) => cols.map((k) => c.copy(r, k)))] };
+  return { name, widths: widthsOf(c, cols), rows: [cols.map((k) => c.copy(c.table.header, k)).map((h, j) => ({ ...h, v: h.v ?? c.name(cols[j]!) })), ...rows.map((r) => cols.map((k) => c.copy(r, k)))] };
 }
 /** Sheet dengan satu rumus melebar. Sel di bawahnya hanya diberi format angka. */
 export function spillSheet(c: Ctx, name: string, f: string, size: number, cols = c.table.columns): OutSheet {
-  return { name, rows: [cols.map((k) => c.header(k.c)), ...Array.from({ length: Math.max(1, size) }, (_, r) => cols.map((k, j) => ({ ...(r === 0 && j === 0 ? { f, spill: true } : {}), fmt: k.fmt })))] };
+  return { name, widths: widthsOf(c, cols.map((k) => k.c)), rows: [cols.map((k) => c.header(k.c)), ...Array.from({ length: Math.max(1, size) }, (_, r) => cols.map((k, j) => ({ ...(r === 0 && j === 0 ? { f, spill: true } : {}), fmt: k.fmt })))] };
 }
 export const tableRef = (c: Ctx) => `${c.ref(c.t.r1, c.t.c1).replace(/([A-Z]+)(\d+)$/, '$$$1$$$2')}:${a1(c.t.r2, c.t.c2, '$')}`;
 export const blankRow = (c: Ctx, r: number) => c.table.columns.every((k) => isBlank(c.val(r, k.c)));
@@ -69,3 +70,5 @@ export const countKey = (v: Scalar) => (typeof v === 'string' && v.trim() !== ''
 export const longDigits = (c: Ctx, col: number) => c.rows.some((r) => { const v = c.val(r, col); return typeof v === 'string' && /^\d{16,}$/.test(v.trim()); });
 export const quartile = (sorted: number[], p: number) => { if (!sorted.length) return NaN; const k = (sorted.length - 1) * p, i = Math.floor(k); return sorted[i]! + (k - i) * ((sorted[i + 1] ?? sorted[i]!) - sorted[i]!); };
 export const serialISO = (s: string) => { const [y, m, d] = s.split('-').map(Number); return toSerial(y!, m!, d!); };
+/** "Total Harga", tapi kolom yang sudah bernama "Total" tidak jadi "Total". */
+export const totalOf = (name: string) => (/^(total|jumlah)\b/i.test(name) ? name : `Total ${name}`);

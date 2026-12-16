@@ -6,7 +6,7 @@ import { action } from '../types';
 export default action({
   id: 'compare-lists', category: 'cari', label: 'Bandingkan dua daftar, tampilkan yang beda', keywords: ['selisih data', 'rekonsiliasi', 'beda', 'compare', 'cocokkan daftar'],
   sentence: 'Bandingkan {kolom} dengan {lain} di {tabel}', output: 'sheet',
-  fields: { kolom: anyCol('Kolom di tabel ini'), tabel: { kind: 'table', label: 'Tabel pembanding' }, lain: otherCol('Kolom pembanding') },
+  fields: { kolom: anyCol('Kolom di tabel ini'), tabel: { kind: 'table', label: 'Tabel pembanding' }, lain: otherCol('Kolom pembanding', 'kolom') },
   build: (i, c) => {
     const o = c.other!, a = c.unique(i.kolom), b = c.unique(i.lain, o), A = new Set(a.map((x) => countKey(x.v))), B = new Set(b.map((x) => countKey(x.v)));
     const diff = [...a.filter((x) => !B.has(countKey(x.v))).map((x) => c.copy(x.r, i.kolom)), ...b.filter((x) => !A.has(countKey(x.v))).map((x) => c.copy(x.r, i.lain, o.sheet))];

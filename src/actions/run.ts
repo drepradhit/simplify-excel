@@ -6,7 +6,7 @@ import { Ctx, HEAVY_ROWS, UserError } from './ctx';
 import type { ActionDef, Field, Input, Issue, OutCell } from './types';
 
 export type Dest = { type: 'auto' } | { type: 'over' } | { type: 'sheet' } | { type: 'cell'; sheet: string; r: number; c: number };
-export interface Plan { patches: Patch[]; marks: { sheet: string; r1: number; c1: number; r2: number; c2: number }[]; formulas: string[]; where: string; values: boolean; count: number }
+export interface Plan { patches: Patch[]; marks: { sheet: string; r1: number; c1: number; r2: number; c2: number }[]; formulas: string[]; where: string; values: boolean; count: number; truncated?: string }
 
 export function defaults(a: { fields: Record<string, Field> }, c: Ctx): Input {
   const used = new Set<number>(), out: Input = {};
@@ -14,7 +14,7 @@ export function defaults(a: { fields: Record<string, Field> }, c: Ctx): Input {
     if (f.kind === 'col') {
       const cols = (f.from === 'other' ? c.other : c.table)?.columns ?? []; const ok = cols.filter((x) => fits(x.type, f.type) && x.filled);
       // Dua kolom yang cocok berarti harus user yang memilih, kecuali namanya menunjuk jelas
-      const hit = (f.match && ok.find((x) => f.match!.test(x.name) && !used.has(x.c))) ?? (ok.length === 1 && !f.optional ? ok[0] : undefined);
+      const hit = (f.match && ok.find((x) => f.match!.test(x.name) && !used.has(x.c))) ?? (ok.length === 1 && !f.optional && f.from !== 'other' ? ok[0] : undefined);
       out[k] = hit?.c ?? null; if (hit && f.from !== 'other') used.add(hit.c);
     } else if (f.kind === 'cols') out[k] = f.all ? (f.from === 'other' ? c.other : c.table)!.columns.filter((x) => fits(x.type, f.type)).map((x) => x.c) : [];
     else if (f.kind === 'num') out[k] = f.value ?? null;
@@ -27,7 +27,14 @@ export function defaults(a: { fields: Record<string, Field> }, c: Ctx): Input {
     else if (f.kind === 'sheets') out[k] = c.src.sheets().filter((s) => !c.src.data(s)?.hidden);
     else if (f.kind === 'table') out[k] = c.other?.sheet ?? ''; else out[k] = [];
   }
-  return out;
+  return pairColumns(a, out, c);
+}
+/** Isi kolom tabel lain yang namanya sama dengan kolom pasangannya. */
+export function pairColumns(a: { fields: Record<string, Field> }, i: Input, c: Ctx): Input {
+  for (const [k, f] of Object.entries(a.fields)) if (f.kind === 'col' && f.same && c.other && i[k] === null && i[f.same] !== null && i[f.same] !== undefined) {
+    const name = c.table.columns.find((x) => x.c === i[f.same!])?.name.toLowerCase(); i[k] = c.other.columns.find((x) => x.name && x.name.toLowerCase() === name)?.c ?? null;
+  }
+  return i;
 }
 export const fits = (t: string, want?: string) => !want || want === 'text' || t === want || t === 'empty';
 

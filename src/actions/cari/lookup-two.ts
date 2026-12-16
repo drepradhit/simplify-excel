@@ -6,7 +6,7 @@ import { action } from '../types';
 export default action({
   id: 'lookup-two', category: 'cari', label: 'Ambil data dengan dua kunci', keywords: ['index match dua syarat', 'xlookup dua kolom', 'vlookup 2 kriteria'],
   sentence: 'Cocokkan {a} dan {b} dengan {a2} dan {b2} di {tabel}, lalu ambil {ambil}. Kalau tidak ketemu, isi {kosong}', output: 'column',
-  fields: { a: anyCol('Kunci pertama'), b: anyCol('Kunci kedua'), tabel: { kind: 'table', label: 'Tabel sumber' }, a2: otherCol('Kunci pertama di tabel sumber'), b2: otherCol('Kunci kedua di tabel sumber'), ambil: otherCol('Kolom yang diambil'), kosong: { kind: 'text', label: 'Isi kalau tidak ketemu', value: 'Tidak ditemukan', space: true } },
+  fields: { a: anyCol('Kunci pertama'), b: anyCol('Kunci kedua'), tabel: { kind: 'table', label: 'Tabel sumber' }, a2: otherCol('Kunci pertama di tabel sumber', 'a'), b2: otherCol('Kunci kedua di tabel sumber', 'b'), ambil: otherCol('Kolom yang diambil'), kosong: { kind: 'text', label: 'Isi kalau tidak ketemu', value: 'Tidak ditemukan', space: true } },
   build: (i, c) => {
     const o = c.other!, nf = str(i.kosong), key = (a: any, b: any) => `${keyOf(a)}\u0001${keyOf(b)}`;
     const idx = once(c, `two${i.a2},${i.b2}`, () => { const m = new Map<string, number>(); for (const r of c.rowsOf(o)) { const k = key(c.val(r, i.a2, o.sheet), c.val(r, i.b2, o.sheet)); if (!m.has(k)) m.set(k, r); } return m; });

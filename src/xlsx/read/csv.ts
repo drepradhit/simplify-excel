@@ -46,7 +46,11 @@ export function csvToXlsx(bytes: Uint8Array): Uint8Array {
     }
   if (text.includes('\0')) throw new FileError('not-excel');
   const patches: Patch[] = [];
-  parseCsv(text.replace(/^\uFEFF/, '')).forEach((row, r) =>
+  const rows = parseCsv(text.replace(/^\uFEFF/, '')),
+    chars: number[] = [];
+  for (const row of rows.slice(0, 500)) row.forEach((s, c) => (chars[c] = Math.max(chars[c] ?? 0, s.length)));
+  chars.forEach((n, c) => patches.push({ type: 'setColumnWidth', sheet: 'Data', c, px: Math.min(320, Math.max(64, n * 7 + 14)) }));
+  rows.forEach((row, r) =>
     row.forEach((s, c) => {
       if (s !== '')
         patches.push({

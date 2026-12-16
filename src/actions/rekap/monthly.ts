@@ -1,5 +1,5 @@
 import { UserError } from '../ctx';
-import { RE, dateCol, numCol } from '../shared';
+import { RE, dateCol, numCol, totalOf } from '../shared';
 import { fromSerial, toSerial } from '../../detect/values';
 import { action } from '../types';
 import type { Ctx } from '../ctx';
@@ -14,7 +14,7 @@ export default action({
   build: (i, c) => {
     const M = months(c, i.tanggal), n = M.length, fmt = c.col(i.nilai).fmt, D = c.X(i.tanggal); if (!n) throw new UserError(`Belum ada tanggal di kolom ${c.name(i.tanggal)}.`);
     const range = (r: number) => `${D},">="&$A${r},${D},"<"&EDATE($A${r},1)`;
-    return { kind: 'sheet', sheets: [{ name: 'Rekap per bulan', rows: [['Bulan', `Total ${c.name(i.nilai)}`, 'Jumlah data'].map((v) => ({ v, bold: true })), ...M.map((m, j): OutCell[] => [{ v: m, fmt: 'mmmm yyyy' }, { f: `=SUMIFS(${c.X(i.nilai)},${range(j + 2)})`, fmt }, { f: `=COUNTIFS(${range(j + 2)})`, fmt: '#,##0' }]), [{ v: 'Total', bold: true }, { f: `=SUM(B2:B${n + 1})`, fmt, bold: true }, { f: `=SUM(C2:C${n + 1})`, fmt: '#,##0', bold: true }]], widths: [130] }] };
+    return { kind: 'sheet', sheets: [{ name: 'Rekap per bulan', rows: [['Bulan', `${totalOf(c.name(i.nilai))}`, 'Jumlah data'].map((v) => ({ v, bold: true })), ...M.map((m, j): OutCell[] => [{ v: m, fmt: 'mmmm yyyy' }, { f: `=SUMIFS(${c.X(i.nilai)},${range(j + 2)})`, fmt }, { f: `=COUNTIFS(${range(j + 2)})`, fmt: '#,##0' }]), [{ v: 'Total', bold: true }, { f: `=SUM(B2:B${n + 1})`, fmt, bold: true }, { f: `=SUM(C2:C${n + 1})`, fmt: '#,##0', bold: true }]], widths: [130] }] };
   },
   explain: (i, c) => `Menjumlahkan ${c.name(i.nilai)} dari tanggal 1 sampai akhir tiap bulan. Bulan tanpa data tetap ditulis dengan nilai 0.`,
 });

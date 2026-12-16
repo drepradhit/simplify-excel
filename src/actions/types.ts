@@ -15,7 +15,7 @@ export interface Pair { from: string; to: string }
 
 interface Base { label: string; optional?: boolean; when?: (i: Input) => boolean }
 export type Field =
-  | (Base & { kind: 'col'; type?: 'number' | 'date' | 'text'; from?: 'other'; match?: RegExp })
+  | (Base & { kind: 'col'; type?: 'number' | 'date' | 'text'; from?: 'other'; match?: RegExp; /** Kolom tabel lain yang biasanya bernama sama dengan kolom di isian ini. */ same?: string })
   | (Base & { kind: 'cols'; type?: 'number' | 'date' | 'text'; from?: 'other'; min?: number; all?: boolean })
   | (Base & { kind: 'num'; value?: number; min?: number; max?: number; int?: boolean; suffix?: string })
   | (Base & { kind: 'text'; value?: string; space?: boolean })
@@ -56,11 +56,13 @@ export interface Fix { label: string; run: { type: 'toNumber'; c: number; style:
 export interface Issue { level: 'error' | 'warn'; text: string; field?: string; fixes?: Fix[] }
 
 export interface ActionDef {
-  id: string; category: CategoryId; label: string; keywords: string[];
+  id: string; category: CategoryId | `fn:${string}`; label: string; keywords: string[];
   /** Kalimat isian. {nama} diganti kontrol sesuai fields. */
   sentence: string | ((i: Input) => string);
   fields: Record<string, Field>;
   output: 'column' | 'cell' | 'sheet';
+  /** Ada kalau aksinya dibuat dari satu fungsi Excel. limited berisi alasan kenapa belum bisa dipakai. */
+  fn?: { name: string; limited?: string };
   minExcel?: MinExcel;
   /** Kolom yang boleh ditimpa dengan nilai hasil. */
   over?: string;

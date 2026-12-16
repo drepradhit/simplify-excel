@@ -7,7 +7,7 @@ import { action } from '../types';
 export default action({
   id: 'lookup', category: 'cari', label: 'Ambil data dari tabel lain', keywords: ['vlookup', 'xlookup', 'index match', 'hlookup', 'cocokkan', 'tarik data', 'gabung tabel'],
   sentence: 'Cocokkan {kunci} dengan {kunciLain} di {tabel}, lalu ambil {ambil}. Kalau tidak ketemu, isi {kosong}', output: 'column',
-  fields: { kunci: anyCol('Kolom pencocok', RE.code), tabel: { kind: 'table', label: 'Tabel sumber' }, kunciLain: otherCol('Kolom pencocok di tabel sumber'), ambil: { kind: 'cols', from: 'other', label: 'Kolom yang diambil' }, kosong: { kind: 'text', label: 'Isi kalau tidak ketemu', value: 'Tidak ditemukan', space: true } },
+  fields: { kunci: anyCol('Kolom pencocok', RE.code), tabel: { kind: 'table', label: 'Tabel sumber' }, kunciLain: otherCol('Kolom pencocok di tabel sumber', 'kunci'), ambil: { kind: 'cols', from: 'other', label: 'Kolom yang diambil' }, kosong: { kind: 'text', label: 'Isi kalau tidak ketemu', value: 'Tidak ditemukan', space: true } },
   validate: (i, c) => {
     if (i.kunci === null || i.kunciLain === null) return [];
     const o = c.other!, a = c.col(i.kunci), b = c.col(i.kunciLain, o), out: Issue[] = [], idx = indexOf(c, i.kunciLain, o), dup = [...idx.values()].filter((x) => x.length > 1).length;

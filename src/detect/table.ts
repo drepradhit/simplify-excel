@@ -4,7 +4,7 @@ import type { TableInfo } from '../xlsx/read/convert';
 import { colName, type Rect } from '../xlsx/ref';
 import { dateParts, isBlank, isDateFormat, numberStyle, type DateOrder, type NumStyle } from './values';
 
-export interface SheetData { name?: string; rowCount?: number; columnCount?: number; cellData?: Record<number, Record<number, ICellData | null> | undefined> | any; mergeData?: { startRow: number; endRow: number; startColumn: number; endColumn: number }[]; rowData?: any; hidden?: number }
+export interface SheetData { name?: string; rowCount?: number; columnCount?: number; cellData?: Record<number, Record<number, ICellData | null> | undefined> | any; mergeData?: { startRow: number; endRow: number; startColumn: number; endColumn: number }[]; rowData?: any; columnData?: any; defaultColumnWidth?: number; hidden?: number }
 export interface Source {
   sheets(): string[];
   data(name: string): SheetData | undefined;
@@ -40,7 +40,10 @@ export function detectTable(src: Source, sheet: string, o: Override = {}): Table
   if (last < 0) return null;
   const known = o.header === undefined ? src.tables?.(sheet).find((t) => t.header) : undefined;
   let header: number, c1: number, c2: number;
-  if (known) ({ r1: header, c1, c2 } = known.ref);
+  if (known) {
+    ({ r1: header, c1, c2 } = known.ref);
+    while (filled(d, header, c2 + 1)) c2++;
+  }
   else {
     header = o.header ?? guessHeader(d, rows);
     const run = headerRun(d, header);

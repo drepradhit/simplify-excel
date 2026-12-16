@@ -386,6 +386,7 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
                 columnCount: Math.max(26, C + 8),
                 defaultColumnWidth: 64,
                 defaultRowHeight: 20,
+                gridlinesColor: '#D9D9D9',
                 defaultStyle: { ...(snap().styles.x0 ?? {}) },
               } as Partial<IWorksheetData>,
             });
@@ -449,6 +450,12 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
       const id = sheetByName(sheet)?.id;
       const x = id && injector.get(FormulaDataModel).getArrayFormulaRange()?.[UNIT]?.[id]?.[r]?.[c];
       return x ? { rows: x.endRow - x.startRow + 1, cols: x.endColumn - x.startColumn + 1 } : null;
+    },
+    /** Nilai sel hasil melebar disimpan mesin di luar data sheet. */
+    arrayCells(sheet: string): Record<number, Record<number, ICellData | null>> | null {
+      const id = sheetByName(sheet)?.id;
+      const x = id && (injector.get(FormulaDataModel).getArrayFormulaCellData() as any)?.[UNIT]?.[id];
+      return x && Object.keys(x).length ? x : null;
     },
     mark(ranges: { sheet: string; r1: number; c1: number; r2: number; c2: number }[]) {
       self.clearMarks();
