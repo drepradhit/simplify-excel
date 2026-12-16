@@ -14,7 +14,10 @@ import { UniverSheetsDrawingPreset } from '@univerjs/preset-sheets-drawing';
 import { UniverSheetsHyperLinkPreset } from '@univerjs/preset-sheets-hyper-link';
 import { UniverSheetsNotePreset } from '@univerjs/preset-sheets-note';
 import { FormulaDataModel } from '@univerjs/engine-formula';
-import { SheetInterceptorService, INTERCEPTOR_POINT } from '@univerjs/sheets';
+import { IContextService, IUniverInstanceService } from '@univerjs/core';
+import { SheetInterceptorService, SheetsSelectionsService, INTERCEPTOR_POINT } from '@univerjs/sheets';
+import { CellAlertManagerService } from '@univerjs/sheets-ui';
+import { DISABLE_AUTO_FOCUS_KEY } from '@univerjs/ui';
 import { SheetsNoteModel } from '@univerjs/sheets-note';
 import core from '@univerjs/preset-sheets-core/locales/id-ID';
 import cf from '@univerjs/preset-sheets-conditional-formatting/locales/id-ID';
@@ -60,10 +63,20 @@ const UNIT = 'book';
 const ALLOWED =
   /^(sheet\.mutation\.(set-range-values|set-worksheet-col-width|set-worksheet-row-auto-height|set-worksheet-active)|formula\.mutation|data-validation\.mutation\.update-.*status)/;
 
+/** Nama warna di format angka, misalnya [Red], dibaca Univer dari tema. Excel memakai warna murni. */
+const excelTheme = {
+  ...greenTheme,
+  ...Object.fromEntries(
+    Object.entries({ red: '#FF0000', blue: '#0000FF', green: '#00FF00', yellow: '#FFFF00', cyan: '#00FFFF', magenta: '#FF00FF' }).map(
+      ([k, c]) => [k, { ...(greenTheme as unknown as Record<string, object>)[k], 500: c }],
+    ),
+  ),
+} as typeof greenTheme;
+
 export function createGrid(container: HTMLElement, on: GridEvents) {
   const { univer, univerAPI: api } = createUniver({
     locale: LocaleType.ID_ID,
-    theme: greenTheme,
+    theme: excelTheme,
     darkMode: false,
     locales: { [LocaleType.ID_ID]: Object.assign({}, core, cf, dv, drawing, link, note) },
     presets: [
@@ -79,7 +92,7 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
         sheets: { disableForceStringAlert: true, disableForceStringMark: true },
       }),
       UniverSheetsConditionalFormattingPreset(),
-      UniverSheetsDataValidationPreset(),
+      UniverSheetsDataValidationPreset({ showEditOnDropdown: false, showSearchOnDropdown: false }),
       UniverSheetsDrawingPreset(),
       UniverSheetsHyperLinkPreset(),
       UniverSheetsNotePreset(),
@@ -89,6 +102,10 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
     loaded = false;
   const marks: { dispose(): void }[] = [];
   const injector = univer.__getInjector();
+  // Dengan fokus otomatis mati, ketikan di sel ikut diabaikan. Jadi hanya dimatikan selama fokus ada di luar grid
+  const autoFocus = (off: boolean) => injector.get(IContextService).setContextValue(DISABLE_AUTO_FOCUS_KEY, off);
+  container.addEventListener('focusin', () => autoFocus(false));
+  container.addEventListener('focusout', () => autoFocus(true));
   const quiet = <T>(fn: () => T): T => {
     internal++;
     try {
@@ -109,15 +126,23 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
     drawsFilters ||
     ((drawsFilters = true),
     hideInvalidMarks(),
+    listenSelection(),
+    // Excel tidak menampilkan keterangan error waktu kursor lewat di atas sel
+    (injector.get(CellAlertManagerService).showAlert = () => undefined),
     injector.get(SheetInterceptorService).intercept(INTERCEPTOR_POINT.CELL_CONTENT, {
       priority: 50,
       handler(cell, _pos, next) {
         if (!cell) return next(cell);
         if (cell.custom?.shown !== undefined) cell = { ...cell, v: cell.custom.shown };
         else if (cell.t === 2 && typeof cell.v === 'number' && !Number.isInteger(cell.v) && !styleOf(cell.s).n) {
-          const s = styleOf(cell.s),
-            v = fitGeneral(cell.v, _pos.worksheet.getColumnWidth(_pos.col), s.fs ?? 11);
-          if (v !== cell.v) cell = { ...cell, v };
+          const v = fitGeneral(cell.v, _pos.worksheet.getColumnWidth(_pos.col), styleOf(cell.s).fs ?? 11);
+          // Angka berformat sudah memakai koma desimal, jadi yang tanpa format harus sama
+          cell = {
+            ...cell,
+            v: String(v)
+              .replace('.', ',')
+              .replace(/e([+-])(\d+)$/, (_, sign, n) => `E${sign}${n.padStart(2, '0')}`),
+          };
         }
         if (!cell.custom?.fb) return next(cell);
         return next({
@@ -151,6 +176,22 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
         });
       },
     }));
+
+  // Event.SelectionChanged milik facade tidak pernah terkirim untuk workbook yang dibuat belakangan
+  const listenSelection = () =>
+    injector.get(SheetsSelectionsService).selectionChanged$.subscribe((selections) => {
+      const r = selections?.at(-1)?.range;
+      if (!r || !loaded || internal) return;
+      const ws = wb().getActiveSheet().getSheet();
+      on.select({
+        sheet: ws.getName(),
+        r1: r.startRow,
+        c1: r.startColumn,
+        r2: Math.min(r.endRow, ws.getRowCount() - 1),
+        c2: r.endColumn,
+        wholeColumn: r.startRow === 0 && r.endRow >= ws.getRowCount() - 1,
+      });
+    });
 
   // Excel tidak menandai sel yang melanggar validasi; segitiga merah di Excel berarti catatan
   const hideInvalidMarks = () =>
@@ -265,20 +306,6 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
       );
     }
   });
-  api.addEvent(api.Event.SelectionChanged, (e) => {
-    const r = e.selections.at(-1);
-    if (!r || !loaded) return;
-    const ws = e.worksheet.getSheet();
-    on.select({
-      sheet: ws.getName(),
-      r1: r.startRow,
-      c1: r.startColumn,
-      r2: Math.min(r.endRow, ws.getRowCount() - 1),
-      c2: r.endColumn,
-      wholeColumn: r.startRow === 0 && r.endRow >= ws.getRowCount() - 1,
-    });
-  });
-
   const toStyle = (s: CellStyle): IStyleData => ({
     ...(snap().styles[`x${s.base}`] ?? {}),
     ...(s.numFmt ? { n: { pattern: s.numFmt } } : {}),
@@ -312,6 +339,8 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
         if (api.getActiveWorkbook()) api.disposeUnit(UNIT);
         api.createWorkbook(data);
         drawFilterButtons();
+        // disableAutoFocus juga mematikan ini. Tanpa fokus unit, pintasan papan ketik di grid tidak jalan
+        injector.get(IUniverInstanceService).focusUnit(UNIT);
       });
       loaded = true;
       const a = wb().getActiveSheet();
