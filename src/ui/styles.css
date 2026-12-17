@@ -68,6 +68,8 @@ input[type='search']::-webkit-search-cancel-button { display: none; }
 .work { margin: 16px -12px 0; padding: 16px 12px 0; border-top: 1px solid var(--line); }
 .work h1 { font-size: 20px; line-height: 28px; font-weight: 600; text-wrap: balance; }
 .fn-name { margin-top: 4px; color: var(--text-muted); font-size: 13px; }
+.fn-about { margin-top: 8px; text-wrap: pretty; }
+.fn-about code { overflow-wrap: anywhere; }
 .source, .version { margin-top: 8px; color: var(--text-muted); font-size: 13px; }
 .version { margin-top: 24px; padding-bottom: 8px; }
 .start, .note { margin-top: 16px; color: var(--text-muted); text-wrap: pretty; }

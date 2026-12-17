@@ -139,9 +139,9 @@ export async function openFile(file: File) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const [r, g, fonts] = await Promise.all([call<Opened>({ op: 'open', name: file.name, bytes }, (progress) => set({ progress })), getGrid(), import('../grid/fonts')]);
     const fontNotices = await fonts.loadFonts(r.opened.fonts);
-    await enqueue(() => {
+    await enqueue(async () => {
       original = r.bytes; meta = r.opened.meta; past = []; future = []; live = null; previewSheets = []; lastSelection.clear();
-      g.load(r.opened.data); g.setLocale('id');
+      const drawn = g.load(r.opened.data); g.setLocale('id'); await drawn;
     });
     const sheets = g.sheets(), active = g.active();
     set({ step: 'ready', sheets, active, source: active, zoom: 1, notices: [...r.opened.notices, ...fontNotices], selection: { sheet: active, r1: 0, c1: 0, r2: 0, c2: 0, wholeColumn: false } });
@@ -159,6 +159,7 @@ export async function openFile(file: File) {
 const lastSelection = new Map<string, Selection>();
 const seen = (name: string) => ({ active: name, selection: lastSelection.get(name) ?? { sheet: name, r1: 0, c1: 0, r2: 0, c2: 0, wholeColumn: false } });
 function onSheet(name: string) {
+  if (state.step !== 'ready') return;
   set(seen(name));
   // Mengintip sheet lain saat form sedang diisi tidak boleh menghapus isiannya
   if (!previewSheets.includes(name) && name !== state.source && !state.touched) setSource(name);
@@ -181,7 +182,7 @@ const needsOther = (a: ActionDef) => Object.values(a.fields).some((f) => f.kind 
 const makeCtx = () => new Ctx(source, state.table!, state.other ? detect(state.other) : null, state.excel);
 
 export function chooseAction(action: ActionDef | null) {
-  set({ action, input: {}, dest: { type: 'auto' }, preview: null, problem: null, applied: null, issues: [], missing: [], armed: null, touched: false });
+  set({ action, input: {}, dest: { type: 'auto' }, preview: null, ...(state.preview ? { status: '' } : {}), problem: null, applied: null, issues: [], missing: [], armed: null, touched: false });
   if (!action || state.step !== 'ready' || !state.table) { void enqueue(removePreview); return; }
   void enqueue(() => {
     removePreview();
@@ -233,9 +234,13 @@ function rangeText(s: Selection, t: Table): string {
 /* ---------- preview ---------- */
 let timer = 0, turn = 0;
 function removePreview() {
-  if (live && grid) { grid.revert(live); live = null; if (previewSheets.length) { previewSheets = []; set({ sheets: grid.sheets() }); if (!state.sheets.some((s) => s.name === state.active)) { grid.activate(state.source); set({ active: state.source }); } } }
+  if (live && grid) {
+    // Kalau sheet yang tampil ikut terhapus, Univer pindah ke sheet tetangga dan itu terbaca sebagai pilihan user
+    if (previewSheets.includes(state.active)) { grid.activate(state.source); set(seen(state.source)); }
+    grid.revert(live); live = null; if (previewSheets.length) { previewSheets = []; set({ sheets: grid.sheets() }); }
+  }
   grid?.clearMarks();
-  if (state.preview) set({ preview: null });
+  if (state.preview) set({ preview: null, status: '' });
 }
 function schedule() {
   clearTimeout(timer); const my = ++turn; if (state.step !== 'ready' || !state.action) return;

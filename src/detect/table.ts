@@ -108,15 +108,16 @@ function isTotalRow(d: SheetData, r: number, c1: number, c2: number, header: num
 }
 
 function readColumns(src: Source, d: SheetData, t: Table): Column[] {
-  const out: Column[] = [], seen = new Map<string, number>();
+  const out: Column[] = [], seen = new Map<string, number>(), formats = new Map<ICellData['s'], string | undefined>();
+  const format = (s: ICellData['s']) => { if (!formats.has(s)) formats.set(s, src.style(s).n?.pattern); return formats.get(s); };
   for (let c = t.c1; c <= t.c2; c++) {
     const raw = scalar(at(d, t.header, c)), name = isBlank(raw) ? '' : String(raw).replace(/\s+/g, ' ').trim();
     let num = 0, date = 0, text = 0, bool = 0, tn = 0, td = 0, fmt: string | undefined, xf = 0;
-    const styles = { id: 0, en: 0, ambiguous: 0 }, orders = { dmy: 0, mdy: 0, ymd: 0, ambiguous: 0 }, samples: string[] = [];
+    const styles = { id: 0, en: 0, ambiguous: 0 }, orders = { dmy: 0, mdy: 0, ymd: 0, ambiguous: 0 }, samples: string[] = []; let prev: Scalar = null;
     for (let r = t.r1; r <= t.r2; r++) {
       const x = at(d, r, c), v = scalar(x);
       if (v === null || isBlank(v)) continue;
-      const f = src.style(x!.s).n?.pattern;
+      const f = format(x!.s);
       if (!num && !date && !text && !bool) { fmt = f; xf = xfIndex(x!.s); }
       if (typeof v === 'number') { if (isDateFormat(f)) date++; else num++; }
       else if (typeof v === 'boolean') bool++;
@@ -125,8 +126,7 @@ function readColumns(src: Source, d: SheetData, t: Table): Column[] {
         const s = numberStyle(v);
         if (s) { tn++; if (s !== 'plain') styles[s]++; } else { const p = dateParts(v); if (p) { td++; orders[p.order]++; } }
       }
-      const shown = display(v, f);
-      if (samples.length < 2 && !samples.includes(shown)) samples.push(shown);
+      if (samples.length < 2 && v !== prev) { const shown = display(v, f); if (!samples.includes(shown)) samples.push(shown); prev = v; }
     }
     const n = num + date + text + bool, key = name.toLowerCase();
     seen.set(key, (seen.get(key) ?? 0) + 1);
@@ -137,11 +137,12 @@ function readColumns(src: Source, d: SheetData, t: Table): Column[] {
   return out;
 }
 
+const local = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 export function display(v: Scalar, fmt?: string): string {
   if (typeof v === 'number') {
     if (isDateFormat(fmt)) { const x = new Date(Math.round((v - 25569) * 864e5)); const p = (n: number) => String(n).padStart(2, '0'); const day = `${p(x.getUTCDate())}/${p(x.getUTCMonth() + 1)}/${x.getUTCFullYear()}`, time = `${p(x.getUTCHours())}:${p(x.getUTCMinutes())}`; return v < 1 ? time : v % 1 ? `${day} ${time}` : day; }
     if (fmt?.includes('%')) return `${+(v * 100).toFixed(2)}%`.replace('.', ',');
-    return v.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+    return local.format(v);
   }
   return typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v ?? '').slice(0, 40);
 }

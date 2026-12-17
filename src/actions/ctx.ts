@@ -5,6 +5,8 @@ import { isBlank, keyOf, parseDate, parseNumber, toSerial } from '../detect/valu
 import type { Cond, OutCell } from './types';
 
 export const HEAVY_ROWS = 3000;
+/** Di atas ini mesin hitung grid butuh belasan detik per kolom, jadi semua aksi yang punya hitungan sendiri memakainya. */
+export const HUGE_ROWS = 20000;
 export class UserError extends Error {}
 
 export class Ctx {

@@ -15,11 +15,11 @@ export class App {
     await chooser.setFiles(typeof file === 'string' ? fixture(file) : file);
     await expect(this.page.getByRole('tab').first()).toBeVisible({ timeout: 30000 });
   }
-  async task(category: string, label: string) {
+  async task(category: string, label: string, fn?: string) {
     await this.page.getByRole('button', { name: /^Kategori/ }).click();
     await this.page.getByRole('option', { name: category, exact: true }).click();
     await this.page.getByRole('button', { name: /^Mau ngapain/ }).click();
-    await this.page.getByRole('option', { name: label, exact: true }).click();
+    await this.page.getByRole('option', { name: fn ? `${label} ${fn}` : label, exact: !fn }).click();
     await expect(this.page.getByRole('heading', { level: 1, name: label })).toBeVisible();
   }
   async pick(field: string | RegExp, ...options: (string | RegExp)[]) {

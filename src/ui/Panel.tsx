@@ -38,22 +38,24 @@ function Sentence({ action }: { action: ActionDef }) {
   const s = useSession(), text = sentenceOf(action, s), live = s.step === 'ready' && !!s.table;
   const visible = (k: string) => { const f = action.fields[k]; return !!f && (!f.when || f.when(s.input)); };
   const used = new Set([...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!)), rest = Object.keys(action.fields).filter((k) => !used.has(k) && visible(k));
+  const place = live && outputOf(action) !== 'sheet' && action.id !== 'total-row' && <Destination action={action} />;
   return (
     <>
-      <div className="sentence">
+      {text && <div className="sentence">
         {text.split(/(\{\w+\})/).map((part, i) => { const k = /^\{(\w+)\}$/.exec(part)?.[1]; if (!k) return <span key={i}>{part}</span>; if (!visible(k)) return null; return live && k in s.input ? <FieldControl key={i} name={k} field={action.fields[k]!} /> : <b key={i} className="blank">{action.fields[k]!.label.toLowerCase()}</b>; })}
-        {live && outputOf(action) !== 'sheet' && action.id !== 'total-row' && <Destination action={action} />}
-      </div>
+        {place && <>. {place}</>}
+      </div>}
       {live && rest.length > 0 && <div className="params">{rest.map((k) => { const f = action.fields[k]!; return <div className="param" key={k}><span className="param-label">{f.label}{f.optional && <small> boleh kosong</small>}</span>{k in s.input && <FieldControl name={k} field={f} />}</div>; })}</div>}
+      {!text && place && <div className="sentence">{place}</div>}
     </>
   );
 }
 function Destination({ action }: { action: ActionDef }) {
   const { dest, input, active } = useSession(), picking = dest.type === 'cell';
   const options = outputOf(action) === 'column' ? [{ id: 'auto', label: 'kolom baru di kanan' }, ...(action.over && input[action.over] !== null ? [{ id: 'over', label: 'kolom asalnya', hint: 'isi lamanya diganti' }] : [])] : [{ id: 'auto', label: 'samping tabel' }, { id: 'sheet', label: 'sheet baru' }, { id: 'cell', label: 'sel pilihan', hint: 'klik satu sel kosong di grid' }];
-  if (options.length < 2) return <span>. Hasilnya di <b className="fixed">kolom baru</b>.</span>;
+  if (options.length < 2) return <span>Hasilnya di <b className="fixed">kolom baru</b>.</span>;
   return (
-    <span>. Taruh di <Combobox inline label="Tempat hasil" placeholder="pilih tempat" options={options} value={dest.type} text={picking ? `sel ${a1((dest as { r: number }).r, (dest as { c: number }).c)}` : undefined}
+    <span>Taruh di <Combobox inline label="Tempat hasil" placeholder="pilih tempat" options={options} value={dest.type} text={picking ? `sel ${a1((dest as { r: number }).r, (dest as { c: number }).c)}` : undefined}
       onPick={(id) => { if (id === 'cell') { const { selection, table } = getState(); arm('@dest'); announce('Klik satu sel kosong di grid.'); setDest({ type: 'cell', sheet: active, r: selection?.r1 ?? table!.header, c: selection?.c1 ?? table!.c2 + 2 }); arm('@dest'); } else setDest({ type: id } as typeof dest); }} />.</span>
   );
 }

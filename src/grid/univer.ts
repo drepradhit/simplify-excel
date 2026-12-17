@@ -14,7 +14,7 @@ import { UniverSheetsDrawingPreset } from '@univerjs/preset-sheets-drawing';
 import { UniverSheetsHyperLinkPreset } from '@univerjs/preset-sheets-hyper-link';
 import { UniverSheetsNotePreset } from '@univerjs/preset-sheets-note';
 import { FormulaDataModel } from '@univerjs/engine-formula';
-import { IContextService, IUniverInstanceService } from '@univerjs/core';
+import { IContextService, IUniverInstanceService, LifecycleService, LifecycleStages } from '@univerjs/core';
 import { SheetInterceptorService, SheetsSelectionsService, INTERCEPTOR_POINT } from '@univerjs/sheets';
 import { CellAlertManagerService } from '@univerjs/sheets-ui';
 import { DISABLE_AUTO_FOCUS_KEY } from '@univerjs/ui';
@@ -118,7 +118,9 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
       internal--;
     }
   };
-  const wb = () => api.getActiveWorkbook()!;
+  // getActiveWorkbook merakit objek baru tiap dipanggil. Terasa saat membaca ratusan ribu sel
+  let book: ReturnType<typeof api.getActiveWorkbook> = null;
+  const wb = () => (book ??= api.getActiveWorkbook())!;
   const snap = () => wb().getWorkbook().getSnapshot();
   const sheetByName = (n: string) => Object.values(snap().sheets).find((s) => s.name === n) as IWorksheetData | undefined;
   const styleOf = (s: ICellData['s']): IStyleData => (typeof s === 'string' ? snap().styles[s] : s) ?? {};
@@ -342,6 +344,7 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
       loaded = false;
       quiet(() => {
         if (api.getActiveWorkbook()) api.disposeUnit(UNIT);
+        book = null;
         api.createWorkbook(data);
         drawFilterButtons();
         // disableAutoFocus juga mematikan ini. Tanpa fokus unit, pintasan papan ketik di grid tidak jalan
@@ -351,6 +354,8 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
       const a = wb().getActiveSheet();
       on.sheet(a.getSheetName());
       on.zoom(a.getZoom());
+      // File pertama baru digambar Univer 300 ms kemudian. Klik sebelum itu hilang
+      return injector.get(LifecycleService).onStage(LifecycleStages.Rendered);
     },
     unload() {
       loaded = false;
@@ -437,8 +442,8 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
             (next[x.r] ??= {})[x.c] = toCell(x);
           }
           inv.cells.set(name, old);
-          const maxC = Math.max(...cells.map((x) => x.c)),
-            maxR = Math.max(...cells.map((x) => x.r)),
+          const maxC = cells.reduce((m, x) => Math.max(m, x.c), 0),
+            maxR = cells.reduce((m, x) => Math.max(m, x.r), 0),
             fs = wb().getSheetByName(name)!;
           if (maxC >= ws.columnCount) fs.setColumnCount(maxC + 4);
           if (maxR >= ws.rowCount) fs.setRowCount(maxR + 10);

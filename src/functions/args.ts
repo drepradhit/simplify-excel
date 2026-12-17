@@ -41,7 +41,7 @@ export function buildArg(text: string, kind: Kind, c: Ctx, r: number, withSheet:
   const whole = /^\[([^\][]+)\]$/.exec(s);
   if (whole) { const k = columnOf(c.table, whole[1]!); col = k.c; }
   const hasColumn = new RegExp(COLUMN.source).test(s.replace(/"(?:[^"]|"")*"/g, ''));
-  const swap = () => mapCode(s, (code) => code.replace(COLUMN, (_, n) => { const k = columnOf(c.table, n); if (kind === 'r' || kind === 'x') return withSheet ? c.X(k.c) : c.R(k.c); row = true; return withSheet ? c.ref(r, k.c) : c.at(r, k.c); }));
+  const swap = () => mapCode(s, (code) => code.replace(COLUMN, (_, n) => { const k = columnOf(c.table, n); if (k.type === 'number') col ??= k.c; if (kind === 'r' || kind === 'x') return withSheet ? c.X(k.c) : c.R(k.c); row = true; return withSheet ? c.ref(r, k.c) : c.at(r, k.c); }));
   if (hasColumn) { s = swap(); return { f: decimals(fromLocal(s)), row, col }; }
   if (kind === 'c') { const m = /^(<=|>=|<>|<|>|=)\s*(.+)$/s.exec(s); if (m && !s.startsWith('=')) { if (ONLY_REF.test(m[2]!)) return { f: `"${m[1]}"&${sheeted(m[2]!, c, withSheet)}`, row }; const L = literal(m[2]!); return { f: typeof L.js === 'number' && /^-?[\d.]+$/.test(L.f) ? `"${m[1]}${L.f}"` : typeof L.js === 'number' ? `"${m[1]}"&${L.f}` : str(`${m[1]}${m[2]}`), row }; } }
   if (kind === 'x') return { f: fromLocal(s.replace(/^=/, '')), row };

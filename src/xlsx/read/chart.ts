@@ -22,6 +22,9 @@ interface Plot {
   secondary: boolean;
 }
 
+// Math.max(...daftar) gagal kalau titik grafiknya ratusan ribu
+const maxOf = (a: number[]) => a.reduce((m, x) => Math.max(m, x), -Infinity);
+const minOf = (a: number[]) => a.reduce((m, x) => Math.min(m, x), Infinity);
 const KINDS: Record<string, Plot['kind']> = {
   barChart: 'bar',
   lineChart: 'line',
@@ -251,7 +254,7 @@ export function chartSvg(root: XNode, w: number, h: number, th: Theme, lookup: L
       cy = (top + bottom) / 2 + 4,
       R = Math.max(5, Math.min(right - 16, bottom - top) / 2 - 18),
       N = Math.max(...all.map((s) => s.vals.length)),
-      tk = niceScale(0, Math.max(...all.flatMap((s) => s.vals.map((v) => v ?? 0))), 4),
+      tk = niceScale(0, maxOf(all.flatMap((s) => s.vals.map((v) => v ?? 0))), 4),
       mx = tk.at(-1)!,
       pt = (i: number, v: number) => {
         const t = -Math.PI / 2 + (i / N) * Math.PI * 2;
@@ -309,7 +312,7 @@ export function chartSvg(root: XNode, w: number, h: number, th: Theme, lookup: L
   const label = (v: number) => (prim.some(pct) ? `${Math.round(v * 100)}%` : fmt(v));
   const left =
     16 +
-    (horiz ? Math.min(w * 0.3, Math.max(...cats.map((c) => c.length)) * 6.4) : Math.max(...ticks.map((t) => label(t).length)) * 6.4) +
+    (horiz ? Math.min(w * 0.3, maxOf(cats.map((c) => c.length)) * 6.4) : Math.max(...ticks.map((t) => label(t).length)) * 6.4) +
     6;
   bottom -= 18;
   if (ticks2) right -= Math.max(...ticks2.map((t) => fmt(t).length)) * 6.4 + 4;
@@ -318,8 +321,8 @@ export function chartSvg(root: XNode, w: number, h: number, th: Theme, lookup: L
     frac = (v: number, t: number[]) => (v - t[0]!) / (t.at(-1)! - t[0]!);
   const xt = scatter
     ? niceScale(
-        Math.min(0, ...all.flatMap((s) => s.xs.map((x) => x ?? 0))),
-        Math.max(...all.flatMap((s) => (s.xs.length ? s.xs.map((x) => x ?? 0) : [s.vals.length]))),
+        Math.min(0, minOf(all.flatMap((s) => s.xs.map((x) => x ?? 0)))),
+        maxOf(all.flatMap((s) => (s.xs.length ? s.xs.map((x) => x ?? 0) : [s.vals.length]))),
       )
     : [];
   const deleted = (k: RegExp) => area.children.some((c) => k.test(c.name) && bool(child(c, 'delete')?.attrs.val));
@@ -344,7 +347,7 @@ export function chartSvg(root: XNode, w: number, h: number, th: Theme, lookup: L
       out += T(left + frac(t, xt) * PW, bottom + 15, fmt(t));
     });
   else if (!deleted(/^(cat|date)Ax/)) {
-    const step = horiz ? 1 : Math.ceil((Math.max(...cats.map((c) => c.length)) * 6.4) / (PW / N));
+    const step = horiz ? 1 : Math.ceil((maxOf(cats.map((c) => c.length)) * 6.4) / (PW / N));
     cats.forEach((c, i) => {
       if (i % step) return;
       out += horiz ? T(left - 6, bottom - ((i + 0.5) * PH) / N + 4, c, { anchor: 'end' }) : T(left + ((i + 0.5) * PW) / N, bottom + 15, c);
@@ -403,8 +406,8 @@ export function sparklineSvg(vals: (number | null)[], type: string, w: number, h
     H = h - py * 2,
     n = vals.length;
   if (type === 'line') {
-    const lo = Math.min(...v),
-      hi = Math.max(...v);
+    const lo = minOf(v),
+      hi = maxOf(v);
     return svg(
       w,
       h,

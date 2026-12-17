@@ -2,7 +2,7 @@ import type { CellStyle, Patch, Scalar, SetCell } from '../xlsx/patch/types';
 import { a1, colName, rangeA1 } from '../xlsx/ref';
 import { isBlank, isDateFormat } from '../detect/values';
 import { xfIndex } from '../detect/table';
-import { Ctx, HEAVY_ROWS, UserError } from './ctx';
+import { Ctx, HEAVY_ROWS, HUGE_ROWS, UserError } from './ctx';
 import type { ActionDef, Field, Input, Issue, OutCell } from './types';
 
 export type Dest = { type: 'auto' } | { type: 'over' } | { type: 'sheet' } | { type: 'cell'; sheet: string; r: number; c: number };
@@ -110,7 +110,7 @@ export function plan(a: ActionDef, i: Input, c: Ctx, dest: Dest = { type: 'auto'
     } else {
       const k0 = freeColumn(c, out.columns.length); const hx = xfIndex(c.cell(t.header, t.c2)?.s);
       out.columns.forEach((o, j) => {
-        const k = k0 + j; P.patches.push({ type: 'setCell', sheet: t.sheet, r: t.header, c: k, v: o.title, style: { base: hx } }); const fast = heavy && o.heavy && !!o.v; let shown = false;
+        const k = k0 + j; P.patches.push({ type: 'setCell', sheet: t.sheet, r: t.header, c: k, v: o.title, style: { base: hx } }); const fast = !!o.v && ((heavy && !!o.heavy) || c.n > HUGE_ROWS); let shown = false;
         for (const r of c.rows) { const nb = xfIndex(c.cell(r, t.c2)?.s), cur = c.fmt(r, t.c2) ?? 'General', want = o.fmt ?? 'General', st: CellStyle = { base: nb, ...(want !== cur ? { numFmt: want } : {}) }; const f = o.f?.(r, k); if (f && !shown) { P.formulas.push(f); shown = true; } const p: SetCell = { type: 'setCell', sheet: t.sheet, r, c: k, style: st }; if (f) p.f = f; if (!f || fast) p.v = o.v!(r); if (fast) p.precomputed = true; P.patches.push(p); }
         P.patches.push({ type: 'setColumnWidth', sheet: t.sheet, c: k, px: o.width ?? Math.max(fitWidth([{ v: o.title, bold: true }]), o.fmt && isDateFormat(o.fmt) ? 90 : 80) });
       });
