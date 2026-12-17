@@ -11,29 +11,31 @@ Batas jujurnya: browser bukan Excel. Font yang nggak ada di perangkat, grafik, d
 
 ## Checklist preview
 
+Tanda centang berarti sudah diperiksa di fixture lewat screenshot dan tes, **belum** dibandingkan dengan Excel asli. Perbedaan yang diketahui ada di `PROGRESS.md`.
+
 **Wajib sama**
-- [ ] Nilai sel sesuai format: ribuan, desimal, persen, Rupiah, akuntansi, tanggal, format custom dengan warna dan kondisi
-- [ ] Jenis, ukuran, warna font, tebal, miring, garis bawah, coret, rich text
-- [ ] Warna latar, termasuk warna tema dengan tint
-- [ ] Border semua gaya, termasuk diagonal
-- [ ] Rata kiri/tengah/kanan, atas/tengah/bawah, wrap, indent, rotasi, shrink to fit
-- [ ] Teks panjang meluber ke sel kosong di sebelahnya
-- [ ] Angka yang nggak muat jadi `####`
-- [ ] Lebar kolom dan tinggi baris, selisih maksimal 1px pada zoom 100%
-- [ ] Merged cell
-- [ ] Baris, kolom, dan sheet tersembunyi
-- [ ] Freeze pane
-- [ ] Garis grid tampil atau nggak sesuai setelan file
-- [ ] Urutan, nama, dan warna tab sheet
-- [ ] Conditional formatting: aturan sel, color scale, data bar, icon set
-- [ ] Filter, table style dengan baris selang-seling
-- [ ] Dropdown data validation, hyperlink, catatan
-- [ ] Gambar: posisi dan ukuran
+- [x] Nilai sel sesuai format: ribuan, desimal, persen, Rupiah, akuntansi, tanggal, format custom dengan warna dan kondisi
+- [x] Jenis, ukuran, warna font, tebal, miring, garis bawah, coret, rich text
+- [x] Warna latar, termasuk warna tema dengan tint
+- [ ] Border semua gaya, termasuk diagonal (semua tampil, tapi garis ganda tergambar sebagai satu garis)
+- [x] Rata kiri/tengah/kanan, atas/tengah/bawah, wrap, indent, rotasi, shrink to fit
+- [x] Teks panjang meluber ke sel kosong di sebelahnya
+- [x] Angka yang nggak muat jadi `####`
+- [ ] Lebar kolom dan tinggi baris, selisih maksimal 1px pada zoom 100% (lebar kolom cocok dengan rumus Excel; tinggi baris yang tidak tertulis di file hanya perkiraan)
+- [x] Merged cell
+- [x] Baris, kolom, dan sheet tersembunyi
+- [x] Freeze pane
+- [x] Garis grid tampil atau nggak sesuai setelan file
+- [x] Urutan, nama, dan warna tab sheet
+- [x] Conditional formatting: aturan sel, color scale, data bar, icon set
+- [x] Filter, table style dengan baris selang-seling
+- [x] Dropdown data validation, hyperlink, catatan
+- [x] Gambar: posisi dan ukuran
 
 **Tampil sebisanya**
-- [ ] Grafik umum (kolom, batang, garis, pai, area, scatter): gambar ulang dari XML, posisi dan data benar
-- [ ] Bentuk sederhana dan text box
-- [ ] Sparkline
+- [x] Grafik umum (kolom, batang, garis, pai, area, scatter): gambar ulang dari XML, posisi dan data benar
+- [x] Bentuk sederhana dan text box
+- [x] Sparkline
 
 **Cukup penanda**
 SmartArt, WordArt, grafik 3D, kontrol formulir, slicer, objek OLE. Tampilkan kotak di posisi dan ukuran aslinya, isinya: "Grafik 3D. Tidak tampil di sini, tetap ada di file hasil."

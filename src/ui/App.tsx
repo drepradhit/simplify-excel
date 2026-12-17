@@ -24,7 +24,7 @@ function Header({ panel, onPanel }: { panel: boolean; onPanel: () => void }) {
         <button type="button" className="btn quiet" disabled={!s.redo} title={s.redo ? `Ulangi: ${s.redo}` : undefined} onClick={() => void redo()} aria-label="Ulangi"><Icon name="redo" /><span>Ulangi</span></button>
         <button type="button" className={`btn${main ? ' primary' : ''}`} disabled={!ready || s.saving} onClick={() => void download()}>{s.saving ? 'Menyiapkan' : 'Download'}</button>
         <button ref={btn} type="button" className="icon-btn" aria-label="Info" aria-expanded={info} onClick={() => setInfo(!info)}><Icon name="info" /></button>
-        {info && <Popover anchor={btn} onClose={() => setInfo(false)} width={300} align="end" label="Info"><div className="popover-body"><p>{DISCLAIMER}</p><p>{PRIVACY} Setelah halaman ini terbuka, filemu tetap bisa diproses tanpa internet.</p><p>File hasil dibuat dari salinan file asli. Grafik, gambar, macro, dan pengaturan lain tidak diutak-atik.</p>{s.file && <button type="button" className="btn narrow-only" onClick={choose}>Ganti file</button>}</div></Popover>}
+        {info && <Popover anchor={btn} onClose={() => setInfo(false)} width={300} align="end" label="Info"><div className="popover-body"><p>{DISCLAIMER}</p><p>{PRIVACY}</p><p>File hasil dibuat dari salinan file asli. Grafik, gambar, macro, dan pengaturan lain tidak diutak-atik.</p>{s.file && <button type="button" className="btn narrow-only" onClick={choose}>Ganti file</button>}</div></Popover>}
       </div>
     </header>
   );

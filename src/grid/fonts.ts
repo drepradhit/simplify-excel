@@ -43,7 +43,8 @@ export async function loadFonts(names: string[]): Promise<Notice[]> {
               const url = files[`/node_modules/@fontsource/${repl}/files/${repl}-latin-${w}-${style}.woff2`];
               if (!url) return;
               const f = new FontFace(name, `url(${url})`, { weight: String(w), style });
-              document.fonts.add(await f.load());
+              // Gagal mengambil font tidak boleh menggagalkan buka file
+              await f.load().then(() => document.fonts.add(f), () => undefined);
             }),
           ),
         );

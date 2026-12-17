@@ -110,7 +110,7 @@ function getGrid(): Promise<Grid> {
     redo: () => void redo(),
     sheet: onSheet,
     zoom: (zoom) => set({ zoom }),
-  }))));
+  }))).catch((e) => { gridReady = null; throw e; }));
 }
 
 export const source: Source = {

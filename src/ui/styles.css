@@ -181,7 +181,7 @@ progress::-moz-progress-bar { background: var(--text); }
 @media (min-width: 1024px) { .narrow-only { display: none; } }
 @media (max-width: 767px) {
   :root { --control: 44px; }
-  .app, .app.no-panel { grid-template: 52px minmax(0, 1fr) 44px auto / minmax(0, 1fr); grid-template-areas: 'header' 'sheet' 'status' 'panel'; }
+  .app, .app.no-panel { grid-template: 52px minmax(0, 1fr) 45px auto / minmax(0, 1fr); grid-template-areas: 'header' 'sheet' 'status' 'panel'; }
   .header { gap: 8px; padding: 0 8px; }
   .header > .icon-btn { margin: 0; order: 9; }
   .logo-full { display: none; } .logo-mark { display: block; margin-left: 4px; }

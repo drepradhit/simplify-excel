@@ -23,6 +23,7 @@ export function Combobox({ label, options, value, onPick, text, placeholder, inl
     if (move !== undefined && (e.key.startsWith('Arrow') || !q)) { e.preventDefault(); setAt(Math.max(0, Math.min(shown.length - 1, move))); }
     else if (e.key === 'Enter' || (e.key === ' ' && multi && !q)) { e.preventDefault(); pick(shown[at]); }
     else if (e.key === 'Tab') close();
+    else if (!withSearch && e.key.length === 1) { const n = shown.length, next = shown.map((_, j) => (at + 1 + j) % n).find((j) => shown[j]!.label.toLowerCase().startsWith(e.key.toLowerCase())); if (next !== undefined) setAt(next); }
   };
   const names = text ?? (options.filter((o) => chosen.has(o.id)).map((o) => o.label).join(', ') || null), withSearch = options.length > 7;
   const listProps = { role: 'listbox', id: `${id}-list`, 'aria-label': label, 'aria-multiselectable': multi || undefined } as const, active = shown.length ? `${id}-${at}` : undefined;

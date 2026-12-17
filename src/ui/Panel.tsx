@@ -38,12 +38,14 @@ function Sentence({ action }: { action: ActionDef }) {
   const s = useSession(), text = sentenceOf(action, s), live = s.step === 'ready' && !!s.table;
   const visible = (k: string) => { const f = action.fields[k]; return !!f && (!f.when || f.when(s.input)); };
   const used = new Set([...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!)), rest = Object.keys(action.fields).filter((k) => !used.has(k) && visible(k));
+  // Isian berbaris sudah menutup kalimatnya sendiri
+  const last = /\{(\w+)\}$/.exec(text)?.[1], block = !!last && ['conds', 'levels', 'pairs', 'dates'].includes(action.fields[last]!.kind);
   const place = live && outputOf(action) !== 'sheet' && action.id !== 'total-row' && <Destination action={action} />;
   return (
     <>
       {text && <div className="sentence">
         {text.split(/(\{\w+\})/).map((part, i) => { const k = /^\{(\w+)\}$/.exec(part)?.[1]; if (!k) return <span key={i}>{part}</span>; if (!visible(k)) return null; return live && k in s.input ? <FieldControl key={i} name={k} field={action.fields[k]!} /> : <b key={i} className="blank">{action.fields[k]!.label.toLowerCase()}</b>; })}
-        {place && <>. {place}</>}
+        {place && <>{block ? '' : '. '}{place}</>}
       </div>}
       {live && rest.length > 0 && <div className="params">{rest.map((k) => { const f = action.fields[k]!; return <div className="param" key={k}><span className="param-label">{f.label}{f.optional && <small> boleh kosong</small>}</span>{k in s.input && <FieldControl name={k} field={f} />}</div>; })}</div>}
       {!text && place && <div className="sentence">{place}</div>}

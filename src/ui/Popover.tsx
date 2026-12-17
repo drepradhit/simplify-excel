@@ -19,8 +19,9 @@ export function Popover({ anchor, onClose, children, width, label, align = 'star
     const out = (e: PointerEvent) => { const t = e.target as Node; if (!ref.current?.contains(t) && !anchor.current?.contains(t)) onClose(); };
     document.addEventListener('pointerdown', out, true); return () => document.removeEventListener('pointerdown', out, true);
   }, [anchor, onClose]);
+  // Belum diposisikan: tembus pandang, bukan visibility hidden, karena elemen tersembunyi menolak fokus
   return createPortal(
-    <div ref={ref} className="popover" role={label ? 'dialog' : undefined} aria-label={label} style={pos ?? { visibility: 'hidden' }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); anchor.current?.focus(); } }}>{children}</div>,
+    <div ref={ref} className="popover" role={label ? 'dialog' : undefined} aria-label={label} style={pos ?? { opacity: 0, left: 0, top: 0 }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); anchor.current?.focus(); } }}>{children}</div>,
     document.body,
   );
 }
