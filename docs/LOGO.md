@@ -38,3 +38,7 @@ Gambar tiga konsep yang idenya beda, bukan satu ide dengan tiga variasi. Titik m
 ## File akhir
 
 `public/logo-mark.svg`, `public/logo-full.svg`, `public/logo-mono.svg`, `public/favicon.svg`, `public/favicon.ico` (16, 32), `public/apple-touch-icon.png` (180).
+
+## Yang dipakai
+
+Satu sel dengan dua celah: celahnya membentuk tanda `=`, awal semua rumus, dan sisanya terbaca sebagai S. Ujungnya kotak kecil seperti pegangan sel aktif di Excel. Warna `#107C41`, kotak kecilnya `#0B5C30`.

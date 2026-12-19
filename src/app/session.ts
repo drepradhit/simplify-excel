@@ -3,17 +3,21 @@ import { useSyncExternalStore } from 'react';
 import type { Grid, Inverse, Selection } from '../grid/univer';
 import { detectTable, display, xfIndex, type Override, type SheetData, type Source, type Table } from '../detect/table';
 import { isBlank, parseDate, parseNumber } from '../detect/values';
+import { blockOf } from '../actions/area';
 import { Ctx, UserError } from '../actions/ctx';
+import { suggest, type Suggestion } from '../actions/suggest';
 import { check, defaults, missing, pairColumns, plan, sheetName, type Dest, type Plan } from '../actions/run';
 import type { ActionDef, Fix, Input, Issue } from '../actions/types';
 import type { Patch, Scalar, SetCell } from '../xlsx/patch/types';
 import type { FileErrorCode } from '../xlsx/read/package';
 import type { Notice, SheetMeta } from '../xlsx/read/convert';
 import type { Request, Response } from '../worker/worker';
-import { a1 } from '../xlsx/ref';
+import { a1, type Rect } from '../xlsx/ref';
 
 export interface Preview { plan: Plan; explain: string; summary: string | null }
-interface Entry { label: string; source: string; patches: Patch[]; inverse: Inverse; recalc?: () => Patch[] }
+/** Pekerjaan dan isiannya saat diterapkan, supaya bisa dibuka lagi setelah dibatalkan. */
+interface Task { action: ActionDef; input: Input; dest: Dest; other: string; where: string }
+interface Entry { label: string; source: string; patches: Patch[]; inverse: Inverse; task?: Task; recalc?: () => Patch[] }
 type Step = 'empty' | 'loading' | 'ready' | 'error';
 export interface State {
   step: Step;
@@ -41,6 +45,7 @@ export interface State {
   busy: boolean;
   problem: string | null;
   applied: string | null;
+  undone: boolean;
   undo: string | null;
   redo: string | null;
   dirty: boolean;
@@ -52,7 +57,7 @@ export interface State {
 
 const initial: State = {
   step: 'empty', progress: [0, 1], error: null, file: null, sheets: [], active: '', source: '', zoom: 1, selection: null, table: null, overrides: {}, other: '',
-  action: null, input: {}, armed: null, dest: { type: 'auto' }, excel: 'old', sep: ';', issues: [], missing: [], touched: false, preview: null, busy: false, problem: null, applied: null,
+  action: null, input: {}, armed: null, dest: { type: 'auto' }, excel: 'old', sep: ';', issues: [], missing: [], touched: false, preview: null, busy: false, problem: null, applied: null, undone: false,
   undo: null, redo: null, dirty: false, notices: [], status: '', saving: false, pick: null,
 };
 
@@ -136,11 +141,13 @@ export async function openFile(file: File) {
   if (file.size > 300e6) return set({ ...initial, step: 'error', error: HELP['too-big'], excel: state.excel, sep: state.sep });
   set({ ...initial, step: 'loading', file: { name: file.name, size: file.size }, action: state.action, excel: state.excel, sep: state.sep });
   try {
+    // Layar memuat digambar dulu. Tanpa ini animasinya baru mulai setelah mesin grid selesai disiapkan
+    await paint(); await paint();
     const bytes = new Uint8Array(await file.arrayBuffer());
     const [r, g, fonts] = await Promise.all([call<Opened>({ op: 'open', name: file.name, bytes }, (progress) => set({ progress })), getGrid(), import('../grid/fonts')]);
     const fontNotices = await fonts.loadFonts(r.opened.fonts);
     await enqueue(async () => {
-      original = r.bytes; meta = r.opened.meta; past = []; future = []; live = null; previewSheets = []; lastSelection.clear();
+      original = r.bytes; meta = r.opened.meta; past = []; future = []; closed = null; live = null; previewSheets = []; lastSelection.clear();
       const drawn = g.load(r.opened.data); g.setLocale('id'); await drawn;
     });
     const sheets = g.sheets(), active = g.active();
@@ -168,12 +175,13 @@ export function goToSheet(name: string) { grid?.activate(name); set(seen(name));
 export function setSource(name: string) {
   set({ source: name, table: detect(name) });
   if (state.active !== name) { grid?.activate(name); set({ active: name }); }
-  if (state.action) chooseAction(state.action);
+  // Melihat-lihat sheet setelah Terapkan atau Batalkan bukan berarti minta preview baru
+  if (state.action && !state.applied) chooseAction(state.action);
 }
 export function setOverride(o: Override | null) {
   const overrides = { ...state.overrides }; if (o) overrides[state.source] = { ...overrides[state.source], ...o }; else delete overrides[state.source];
   set({ overrides }); set({ table: detect(state.source) });
-  if (state.action) { const keep = state.input; chooseAction(state.action); const cols = new Set(state.table?.columns.map((k) => k.c)); const ok = Object.entries(keep).filter(([k, v]) => { const f = state.action!.fields[k]; return f && (f.kind === 'col' && f.from !== 'other' ? cols.has(v) : f.kind === 'cols' && f.from !== 'other' ? (v as number[]).every((x) => cols.has(x)) : f.kind !== 'conds'); }); setInput(Object.fromEntries(ok)); }
+  if (state.action) { const keep = state.input; chooseAction(state.action); const cols = new Set(state.table?.columns.map((k) => k.c)); const ok = Object.entries(keep).filter(([k, v]) => { const f = state.action!.fields[k]; return f && (f.kind === 'col' && f.from !== 'other' ? cols.has(v) || typeof v === 'string' : f.kind === 'cols' && f.from !== 'other' ? (v as number[]).every((x) => cols.has(x)) : f.kind !== 'conds'); }); setInput(Object.fromEntries(ok)); }
 }
 
 export const outputOf = (a: ActionDef) => (typeof a.output === 'function' ? a.output(state.input, state.table ? makeCtx() : null) : a.output);
@@ -182,7 +190,8 @@ const needsOther = (a: ActionDef) => Object.values(a.fields).some((f) => f.kind 
 const makeCtx = () => new Ctx(source, state.table!, state.other ? detect(state.other) : null, state.excel);
 
 export function chooseAction(action: ActionDef | null) {
-  set({ action, input: {}, dest: { type: 'auto' }, preview: null, ...(state.preview ? { status: '' } : {}), problem: null, applied: null, issues: [], missing: [], armed: null, touched: false });
+  if (closed) { closed = null; history(); }
+  set({ action, input: {}, dest: { type: 'auto' }, preview: null, ...(state.preview ? { status: '' } : {}), problem: null, applied: null, undone: false, issues: [], missing: [], armed: null, touched: false });
   if (!action || state.step !== 'ready' || !state.table) { void enqueue(removePreview); return; }
   void enqueue(() => {
     removePreview();
@@ -190,7 +199,27 @@ export function chooseAction(action: ActionDef | null) {
     set({ other: needsOther(action) ? (sheets.includes(state.other) ? state.other : (sheets[0] ?? '')) : '' });
     const input = defaults(action, makeCtx()); set({ input, missing: missing(action, input) });
     set({ armed: nextArmed() });
-  }).then(schedule);
+    // Sel yang sudah diblok sebelum pekerjaannya dipilih langsung dipakai
+    const s = state.selection; if (s && s !== spent && s.sheet === state.source && !single(s)) takeBlock(s);
+  }).then(() => schedule());
+}
+/** Umur dan masa kerja memakai pekerjaan yang sama, jadi dibedakan dari kolom tanggalnya. */
+const taskKey = (a: ActionDef, i: Input) => `${a.id} ${i.tanggal ?? ''}`;
+/** Saran untuk sheet yang sedang dipakai, tanpa pekerjaan yang baru saja diterapkan di situ. */
+export function suggestions(): Suggestion[] {
+  if (state.step !== 'ready' || !state.table) return [];
+  const done = new Set(past.filter((e) => e.source === state.source).flatMap((e) => (e.task ? [taskKey(e.task.action, e.task.input)] : [])));
+  return suggest(makeCtx()).filter((x) => !done.has(taskKey(x.action, x.input)));
+}
+export function takeSuggestion({ action, input, dest, other }: Suggestion) {
+  // Blok lama di grid tidak boleh menggantikan kolom yang sudah disebut di sarannya
+  spent = state.selection;
+  set({ action, input, dest, other, preview: null, problem: null, applied: null, undone: false, issues: [], missing: [], armed: null, touched: true }); schedule();
+}
+/** Kembali ke daftar saran, untuk sheet yang sedang dilihat. */
+export function leaveTask() {
+  chooseAction(null);
+  void enqueue(() => { if (state.active !== state.source && !state.action) setSource(state.active); });
 }
 const nextArmed = () => state.missing.find((k) => { const f = state.action!.fields[k]!; return f.kind === 'col' || f.kind === 'cols'; }) ?? null;
 export function setInput(p: Input) {
@@ -201,7 +230,7 @@ export function setInput(p: Input) {
     for (const [q, g] of Object.entries(state.action.fields)) if ('from' in g && g.from === 'other') input[q] = g.kind === 'cols' ? [] : null;
   }
   if (state.other && Object.values(state.action.fields).some((f) => f.kind === 'col' && f.same)) pairColumns(state.action, input, makeCtx());
-  set({ input, missing: missing(state.action, input), touched: true, applied: null });
+  set({ input, missing: missing(state.action, input), touched: true, applied: null, undone: false });
   schedule();
 }
 export function arm(armed: string | null) { set({ armed }); }
@@ -210,10 +239,48 @@ export function setExcel(excel: State['excel']) { set({ excel }); schedule(); }
 export function setSep(sep: State['sep']) { set({ sep }); }
 export function announce(status: string) { set({ status }); }
 
+/** Blok yang sudah dipakai Terapkan. Pekerjaan berikutnya tidak boleh memungutnya lagi karena hasilnya bisa ada di dalamnya. */
+let spent: Selection | null = null;
+/** Tempat hasil yang ditebak dari blok, bukan dipilih user. */
+let guessed: Dest | null = null;
+const areaField = (a: ActionDef) => Object.keys(a.fields).find((k) => { const f = a.fields[k]!; return f.kind === 'col' && f.area; });
+/** Satu klik di sel gabungan terbaca sebagai blok, padahal isinya satu sel. */
+const single = (s: Selection) => (s.r1 === s.r2 && s.c1 === s.c2) || !!source.data(s.sheet)?.mergeData?.some((m) => m.startRow === s.r1 && m.endRow === s.r2 && m.startColumn === s.c1 && m.endColumn === s.c2);
+/** Sel berisi di rentang ini menurut data user, tanpa hasil preview yang sedang tampil. */
+function filledIn(sheet: string, x: Rect) {
+  const rows = source.data(sheet)?.cellData ?? {}, before = live?.cells.get(sheet), out: { r: number; c: number }[] = [];
+  for (const r of Object.keys(rows).map(Number)) if (r >= x.r1 && r <= x.r2) for (const c of Object.keys(rows[r] ?? {}).map(Number)) if (c >= x.c1 && c <= x.c2) { const old = before?.[r]?.[c], cell = old === undefined ? rows[r][c] : old; if (cell && (!isBlank(cell.v) || cell.f)) out.push({ r, c }); }
+  return out;
+}
+/** Blok di grid jadi yang dihitung. Sel kosong yang ikut diblok, atau diklik sesudahnya, jadi tempat hasil. */
+function takeBlock(s: Selection) {
+  const action = state.action!, key = areaField(action); if (!key || isPreviewSheet(s.sheet)) return;
+  const one = single(s), header = s.sheet === state.source && s.r1 === state.table!.header && s.r2 === s.r1;
+  if (one && !header) { if (!state.applied && typeof state.input[key] === 'string' && !filledIn(s.sheet, s).length) setDest({ type: 'cell', sheet: s.sheet, r: s.r1, c: s.c1 }); return; }
+  if (one && state.applied) return;
+  if (s.sheet !== state.source) return setSource(s.sheet);
+  const hit = blockOf(s, state.table!, (x) => filledIn(s.sheet, x)); if (!hit) return announce('Sel yang diblok kosong semua.');
+  const { dest } = state, row = s.c1 === 0 && s.c2 >= (source.data(s.sheet)?.columnCount ?? Infinity) - 1;
+  // Tanpa sel kosong di bloknya, hasil masuk ke sel persis sesudah blok kalau kosong. Tempat yang dipilih user sendiri tidak diganti
+  const after = s.r1 === s.r2 ? { r: s.r1, c: s.c2 + 1 } : s.c1 === s.c2 ? { r: s.r2 + 1, c: s.c1 } : null;
+  const next = !hit.blank && after && typeof hit.value === 'string' && (dest.type === 'auto' || dest === guessed) && !filledIn(s.sheet, { r1: after.r, r2: after.r, c1: after.c, c2: after.c }).length ? after : null, blank = hit.blank ?? next;
+  if (blank && !row) { const out = action.build({ ...state.input, [key]: hit.value }, makeCtx()); if (out.kind === 'cells' && out.items.length === 1) { guessed = { type: 'cell', sheet: s.sheet, ...blank }; set({ dest: guessed }); return setInput({ [key]: hit.value }); } }
+  if (dest.type === 'cell' && dest.sheet === s.sheet && (dest === guessed || (dest.r >= s.r1 && dest.r <= s.r2 && dest.c >= s.c1 && dest.c <= s.c2) || filledIn(s.sheet, { r1: dest.r, r2: dest.r, c1: dest.c, c2: dest.c }).length)) set({ dest: { type: 'auto' } });
+  setInput({ [key]: hit.value });
+}
+/** "Sel pilihan": sel kosong yang sedang aktif langsung dipakai, selain itu tunggu klik berikutnya. */
+export function pickDest() {
+  const s = state.selection; announce('Klik satu sel kosong di grid.');
+  if (s && single(s) && !filledIn(s.sheet, s).length) setDest({ type: 'cell', sheet: s.sheet, r: s.r1, c: s.c1 });
+  arm('@dest');
+}
+
 function onSelect(selection: Selection) {
   lastSelection.set(selection.sheet, selection); set({ selection });
-  const { action, armed, table, dest } = state; if (!action || !table) return;
-  if (dest.type === 'cell' && state.armed === '@dest') { if (selection.r1 === selection.r2 && selection.c1 === selection.c2) { set({ armed: null }); setDest({ type: 'cell', sheet: selection.sheet, r: selection.r1, c: selection.c1 }); } return; }
+  const { action, armed, table } = state; if (!action || !table) return;
+  const area = areaField(action);
+  if (armed === '@dest' && (!area || single(selection))) { if (single(selection)) { set({ armed: null }); setDest({ type: 'cell', sheet: selection.sheet, r: selection.r1, c: selection.c1 }); } return; }
+  if (area && (!armed || armed === area || armed === '@dest')) return takeBlock(selection);
   const f = armed ? action.fields[armed] : undefined; if (!armed || !f) return;
   if (f.kind === 'arg') { const t = selection.sheet === state.source ? table : detect(selection.sheet); if (t) { setInput({ [armed]: rangeText(selection, t) }); } return; }
   if (f.kind !== 'col' && f.kind !== 'cols') return;
@@ -240,10 +307,11 @@ function removePreview() {
     grid.revert(live); live = null; if (previewSheets.length) { previewSheets = []; set({ sheets: grid.sheets() }); }
   }
   grid?.clearMarks();
-  if (state.preview) set({ preview: null, status: '' });
+  if (state.preview) { set({ preview: null, status: '' }); history(); }
 }
-function schedule() {
-  clearTimeout(timer); const my = ++turn; if (state.step !== 'ready' || !state.action) return;
+function schedule(fromUser = true) {
+  clearTimeout(timer); const my = ++turn; if (state.step !== 'ready' || !state.action || state.applied) return;
+  if (fromUser) previewLast = true; if (closed) { closed = null; history(); }
   const big = (state.table ? state.table.r2 - state.table.r1 : 0) > 20000;
   set({ busy: true });
   timer = window.setTimeout(() => void enqueue(() => (my === turn ? makePreview(my) : undefined)), big ? 600 : 180);
@@ -258,7 +326,6 @@ async function makePreview(my: number) {
     const c = makeCtx(), miss = missing(action, input);
     if (needsOther(action) && !c.other) return set({ busy: false, issues: [], missing: miss, problem: null });
     const fieldsReady = !miss.length; const issues = fieldsReady ? check(action, input, c) : check({ ...action, validate: undefined }, input, c);
-    if (dest.type === 'cell' && fieldsReady && (!isBlank(c.val(dest.r, dest.c, dest.sheet)) || c.cell(dest.r, dest.c, dest.sheet)?.f)) issues.push({ level: 'error', field: '@dest', text: `Sel ${a1(dest.r, dest.c)} sudah ada isinya. Pilih sel kosong.` });
     set({ issues, missing: miss, problem: null });
     if (!fieldsReady || issues.some((x) => x.level === 'error')) return set({ busy: false });
     const P = plan(action, input, c, dest);
@@ -266,10 +333,10 @@ async function makePreview(my: number) {
     live = await grid!.apply(P.patches);
     settleSpill(P); await settleWidths(P);
     const first = P.marks[0]!, values = P.marks.flatMap((m) => { const out: Scalar[] = []; for (let r = m.r1; r <= m.r2; r++) for (let k = m.c1; k <= m.c2; k++) out.push(grid!.value(m.sheet, r, k)); return out; });
-    const explain = action.explain(input, c), summary = action.summary?.(values, input, c) ?? null;
+    const explain = action.explain(input, c), summary = action.summary?.(values, input, c) ?? P.labels?.map((l, j) => `${l}: ${display(grid!.value(first.sheet, first.r1 + j, first.c2), styleAt(first.sheet, first.r1 + j, first.c2)) || 'kosong'}`).join('. ').concat('.') ?? null;
     if (my !== turn) return;
     set({ busy: false, preview: { plan: P, explain, summary }, sheets: grid!.sheets(), status: `Preview siap di ${P.where}.${summary ? ` ${summary}` : ''}` });
-    grid!.reveal(first.sheet, Math.max(0, first.r1), first.c1); set(seen(first.sheet)); remark();
+    history(); grid!.reveal(first.sheet, Math.max(0, first.r1), first.c1); set(seen(first.sheet)); remark();
   } catch (e) {
     if (!(e instanceof UserError)) console.error(e);
     removePreview();
@@ -287,31 +354,44 @@ function settleSpill(P: Plan) {
 
 /** Panjang isi rumus baru diketahui setelah dihitung. Kolom hanya dilebarkan, tidak pernah disempitkan. */
 async function settleWidths(P: Plan) {
-  const wider = P.patches.flatMap((p) => {
+  // Aksi yang hasilnya beberapa angka menaruhnya di kolom yang sudah ada, dan lebar kolom itu bisa kurang
+  const own = (P.labels ? P.marks : []).flatMap((m): Patch[] => { const d = grid!.data(m.sheet) as SheetData; return P.patches.some((p) => p.type === 'setColumnWidth' && p.sheet === m.sheet && p.c === m.c2) ? [] : [{ type: 'setColumnWidth', sheet: m.sheet, c: m.c2, px: d.columnData?.[m.c2]?.w ?? d.defaultColumnWidth ?? 64 }]; });
+  const wider = [...P.patches, ...own].flatMap((p) => {
     const m = p.type === 'setColumnWidth' && P.marks.find((x) => x.sheet === p.sheet && p.c >= x.c1 && p.c <= x.c2); if (!m || p.type !== 'setColumnWidth') return [];
-    let n = 0; for (let r = m.r1; r <= Math.min(m.r2, m.r1 + 500); r++) { const v = grid!.value(p.sheet, r, p.c); if (v !== null) n = Math.max(n, display(v, styleAt(p.sheet, r, p.c)).length); }
+    let n = 0; for (let r = m.r1; r <= Math.min(m.r2, m.r1 + 500); r++) { const v = grid!.value(p.sheet, r, p.c); if (v !== null) { const fmt = styleAt(p.sheet, r, p.c); n = Math.max(n, display(v, fmt).length + (typeof v === 'number' && /Rp|\[\$|"/.test(fmt ?? '') ? 3 : 0)); } }
     const px = Math.min(320, Math.round(n * 7.2 + 14)); if (px <= p.px) return []; p.px = px; return [p];
   });
-  if (wider.length) await grid!.apply(wider);
+  if (!wider.length) return;
+  const inv = await grid!.apply(wider), fresh = wider.filter((p) => own.includes(p));
+  P.patches.push(...fresh); live!.widths.push(...inv.widths.filter((w) => fresh.some((p) => p.type === 'setColumnWidth' && p.sheet === w.sheet && p.c === w.c)));
 }
 const styleAt = (sheet: string, r: number, c: number) => grid!.styleOf((grid!.data(sheet) as SheetData | undefined)?.cellData?.[r]?.[c]?.s).n?.pattern;
 
 /* ---------- terapkan, batalkan, ulangi ---------- */
-const sync = () => set({ undo: past.at(-1)?.label ?? null, redo: future.at(-1)?.label ?? null, dirty: past.length > 0, sheets: grid!.sheets() });
+/** Yang terakhir dilakukan user: memunculkan preview, atau mengubah file. Undo membatalkan yang terakhir dulu. */
+let previewLast = false, closed: { source: string } | null = null;
+const history = () => set({ undo: state.preview && (previewLast || !past.length) ? 'preview' : (past.at(-1)?.label ?? null), redo: closed ? 'preview' : (future.at(-1)?.label ?? null) });
+const sync = () => { history(); set({ dirty: past.length > 0, sheets: grid!.sheets() }); };
 const refresh = () => set({ table: detect(state.source) });
-function commit(e: Omit<Entry, 'source'>) { past.push({ ...e, source: state.source }); future = []; sync(); }
+function commit(e: Omit<Entry, 'source'>) { past.push({ ...e, source: state.source }); future = []; closed = null; previewLast = false; sync(); }
 
 export function applyPreview() {
   return enqueue(() => {
-    const { preview, action, input } = state; if (!preview || !live || !action) return;
-    const P = preview.plan, inverse = live; live = null; previewSheets = [];
-    commit({ label: action.label, patches: P.patches, inverse, recalc: recalcOf(action, input, P) });
+    const { preview, action, input, dest, other } = state; if (!preview || !live || !action) return;
+    const P = preview.plan, inverse = live; live = null; previewSheets = []; spent = state.selection;
+    commit({ label: action.label, patches: P.patches, inverse, task: { action, input, dest, other, where: P.where }, recalc: recalcOf(action, input, P) });
     grid!.clearMarks();
-    set({ preview: null, applied: `${action.label}: hasilnya sudah masuk ke ${P.where}.`, status: `Diterapkan di ${P.where}.`, touched: false, issues: [] });
+    set({ preview: null, applied: appliedText(P.where), undone: false, status: `Diterapkan di ${P.where}.`, touched: false, issues: [] });
     refresh();
   });
 }
-export function again() { const a = state.action; chooseAction(a); }
+const appliedText = (where: string) => `Hasilnya sudah masuk ke ${where}.`;
+/** Setelah Terapkan mulai dari isian baru. Setelah Batalkan, isian yang tadi dibuka lagi. */
+export function again() {
+  const { action, undone, input, dest, other } = state, from = closed?.source ?? (future.at(-1)?.task ? future.at(-1)!.source : state.source); if (!undone) return chooseAction(action);
+  if (from !== state.source) setSource(from);
+  set({ applied: null, undone: false, input, dest, other, missing: missing(action!, input), touched: true }); schedule();
+}
 
 /** Sel yang nilainya dihitung aplikasi harus ikut berubah waktu data asal diedit, sama seperti rumusnya di Excel. */
 function recalcOf(action: ActionDef, input: Input, P: Plan): Entry['recalc'] {
@@ -331,17 +411,35 @@ async function onEdit(patches: Patch[], inverse: Inverse) {
   if (patches.some((p) => 'sheet' in p && !source.sheets().includes(p.sheet))) return;
   commit({ label: width ? 'Ubah lebar kolom' : 'Ubah isi sel', patches, inverse });
   if (!width) { await rerun(); refresh(); }
-  schedule();
+  schedule(false);
 }
-const step = (from: Entry[], to: Entry[], run: (e: Entry) => Promise<unknown> | unknown, word: string) => enqueue(async () => {
-  const e = from.pop(); if (!e) return; removePreview(); to.push(e); await run(e); await rerun();
-  // Univer pindah ke sheet tetangga waktu sheet hasil dicabut, jadi tampilan dikembalikan ke sheet asal perubahannya
-  const n = grid!.sheets().some((s) => s.name === e.source) ? e.source : grid!.active(); grid!.activate(n); set({ source: n, ...seen(n), touched: false });
-  sync(); refresh(); set({ status: `${word}: ${e.label}.`, applied: null });
-  if (state.action) chooseAction(state.action);
+const step = (back: boolean) => enqueue(async () => {
+  await grid?.stopEditing();
+  const from = back ? past : future, e = from.pop(); if (!e) return;
+  clearTimeout(timer); turn++; removePreview(); closed = null; previewLast = false;
+  if (back) { grid!.revert(e.inverse); future.push(e); } else { e.inverse = await grid!.apply(e.patches); past.push(e); }
+  await rerun();
+  const there = (n: string) => grid!.sheets().some((s) => s.name === n), { task } = e;
+  // Sheet yang sedang dipakai bisa ikut hilang kalau sheet itu hasil langkah yang dibatalkan
+  const home = task || !there(state.source) ? e.source : state.source, moved = home !== state.source;
+  set({ source: home, busy: false, status: `${back ? 'Dibatalkan' : 'Diulangi'}: ${e.label}.` });
+  sync(); refresh(); spent = state.selection;
+  const p = e.patches.find((x) => x.type === 'setCell' && there(x.sheet));
+  if (p?.type === 'setCell') grid!.reveal(p.sheet, p.r, p.c); else grid!.activate(home);
+  set(seen(grid!.active()));
+  // Preview tidak dipasang lagi: hasilnya akan muncul di tempat yang sama dan terlihat seolah tidak jadi dibatalkan
+  if (task) set({ action: task.action, input: task.input, dest: task.dest, other: task.other, issues: [], missing: [], problem: null, armed: null, touched: false, undone: back, applied: back ? 'Dibatalkan. Isi filenya kembali seperti sebelumnya.' : appliedText(task.where) });
+  else if (state.action && !state.applied) { if (moved || (state.other && !there(state.other)) || missingColumn()) chooseAction(state.action); else schedule(false); }
 });
-export const undo = () => step(past, future, (e) => grid!.revert(e.inverse), 'Dibatalkan');
-export const redo = () => step(future, past, async (e) => { e.inverse = await grid!.apply(e.patches); }, 'Diulangi');
+/** Kolom yang dipilih di isian bisa hilang kalau editan yang dibatalkan membuat kolom itu. */
+const missingColumn = () => Object.entries(state.action!.fields).some(([k, f]) => (f.kind === 'col' || f.kind === 'cols') && f.from !== 'other' && [state.input[k]].flat().some((c) => typeof c === 'number' && !state.table?.columns.some((x) => x.c === c)));
+export const undo = () => (state.preview && (previewLast || !past.length) ? closePreview() : step(true));
+export const redo = () => (closed ? Promise.resolve(again()) : step(false));
+const closePreview = () => enqueue(() => {
+  clearTimeout(timer); turn++; removePreview(); closed = { source: state.source };
+  set({ applied: 'Preview ditutup. Filemu tidak berubah.', undone: true, busy: false, touched: false, status: 'Preview ditutup.' }); history();
+});
+export const typingInCell = () => !!grid?.editing();
 
 /* ---------- perbaikan data ---------- */
 export function fix(f: Fix) {

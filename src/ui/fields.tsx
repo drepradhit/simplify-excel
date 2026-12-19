@@ -3,7 +3,8 @@ import { arm, getState, openSecond, otherTable, setInput, source, tableSheets, u
 import { display, scalar, type Column, type Table } from '../detect/table';
 import { isBlank, keyOf, parseNumber } from '../detect/values';
 import { OP_LABELS } from '../actions/ctx';
-import type { Cond, Field, Level, Op, Pair } from '../actions/types';
+import type { Cond, Field, Level, Op, Pair, Weight } from '../actions/types';
+import { evenly, weightSum } from '../actions/hitung/weighted';
 import { Combobox, type Option } from './Combobox';
 import { Icon } from './icons';
 
@@ -81,6 +82,22 @@ function Pairs({ value, set, table, col }: { value: Pair[]; set: (v: Pair[]) => 
     </span>
   );
 }
+function Weights({ value, set, table }: { value: Weight[]; set: (v: Weight[]) => void; table: Table }) {
+  const edit = (i: number, p: Partial<Weight>) => set(value.map((x, j) => (j === i ? { ...x, ...p } : x))), sum = weightSum(value);
+  return (
+    <span className="rows">
+      {value.map((x, i) => (
+        <span className="row weight" key={i}>
+          <Combobox inline label={`Nilai ${i + 1}`} placeholder="pilih kolom" options={colOptions(table, 'number')} value={x.c === null ? null : String(x.c)} onPick={(c) => edit(i, { c: +c })} />
+          <NumInput label={`Bobot ${i + 1}`} suffix="%" value={x.w} warn={sum !== 100} onChange={(w) => edit(i, { w })} />
+          {value.length > 2 && <Remove label={`Hapus nilai ${i + 1}`} onClick={() => set(value.filter((_, j) => j !== i))} />}
+        </span>
+      ))}
+      <span className="row weight-sum"><span>Jumlah bobot</span><b className={sum === 100 ? '' : 'bad'}>{fmtNum(sum)}%</b></span>
+      <span className="row"><Add onClick={() => set([...value, { c: null, w: null }])}>Tambah nilai</Add><button type="button" className="link" onClick={() => set(evenly(value.map((x) => x.c)))}>Bagi rata</button></span>
+    </span>
+  );
+}
 function Dates({ value, set }: { value: string[]; set: (v: string[]) => void }) {
   return <span className="rows">{value.map((x, i) => <span className="row" key={i}><TextInput type="date" label={`Tanggal libur ${i + 1}`} value={x} onChange={(v) => set(value.map((y, j) => (j === i ? v : y)))} /><Remove label={`Hapus tanggal libur ${i + 1}`} onClick={() => set(value.filter((_, j) => j !== i))} /></span>)}<Add onClick={() => set([...value, ''])}>Tambah tanggal</Add></span>;
 }
@@ -91,7 +108,7 @@ export function FieldControl({ name, field: f }: { name: string; field: Field })
   const s = useSession(), v = s.input[name], set = (x: unknown) => setInput({ [name]: x }), warn = s.issues.some((x) => x.field === name && x.level === 'error'), id = useId();
   const onOpen = () => arm(name), table = s.table!;
   switch (f.kind) {
-    case 'col': { const t = f.from === 'other' ? otherTable() : table; return <span onFocus={onOpen}><Combobox inline warn={warn} label={f.label} placeholder={f.label.toLowerCase()} options={[...(f.optional ? [{ id: '', label: 'tidak dipakai' }] : []), ...colOptions(t, f.type)]} value={v === null || v === undefined ? null : String(v)} onPick={(x) => set(x === '' ? null : +x)} onOpen={onOpen} /></span>; }
+    case 'col': { const t = f.from === 'other' ? otherTable() : table; return <span onFocus={onOpen}><Combobox inline warn={warn} label={f.label} placeholder={f.label.toLowerCase()} options={[...(f.optional ? [{ id: '', label: 'tidak dipakai' }] : []), ...(typeof v === 'string' ? [{ id: v, label: `sel ${v}`, hint: 'yang diblok di grid' }] : []), ...colOptions(t, f.type)]} value={v === null || v === undefined ? null : String(v)} onPick={(x) => x !== v && set(x === '' ? null : +x)} onOpen={onOpen} /></span>; }
     case 'cols': { const t = f.from === 'other' ? otherTable() : table, cur = (v ?? []) as number[], names = cur.map((x) => t?.columns.find((k) => k.c === x)?.label ?? ''); return <span onFocus={onOpen}><Combobox inline warn={warn} label={f.label} placeholder={f.label.toLowerCase()} options={colOptions(t, f.type)} value={cur.map(String)} text={names.length > 3 ? (names.length === t?.columns.length ? 'semua kolom' : `${names.length} kolom`) : names.join(', ') || undefined} onPick={(x) => set(cur.includes(+x) ? cur.filter((k) => k !== +x) : [...cur, +x])} onOpen={onOpen} /></span>; }
     case 'num': return <NumInput label={f.label} value={v ?? null} suffix={f.suffix} warn={warn} onChange={set} />;
     case 'text': return <TextInput label={f.label} value={v ?? ''} warn={warn} placeholder={f.space ? 'kosong' : f.label.toLowerCase()} onChange={set} />;
@@ -100,6 +117,7 @@ export function FieldControl({ name, field: f }: { name: string; field: Field })
     case 'conds': return <Conds value={v ?? []} set={set} table={table} />;
     case 'levels': return <Levels value={v ?? []} set={set} />;
     case 'pairs': return <Pairs value={v ?? []} set={set} table={table} col={s.input.kolom ?? null} />;
+    case 'weights': return <Weights value={v ?? []} set={set} table={table} />;
     case 'dates': return <Dates value={v ?? []} set={set} />;
     case 'sheets': return <Combobox inline warn={warn} label={f.label} placeholder="pilih sheet" options={s.sheets.filter((x) => !x.hidden).map((x) => ({ id: x.name, label: x.name }))} value={v ?? []} text={v?.length > 2 ? `${v.length} sheet` : undefined} onPick={(x) => set(v.includes(x) ? v.filter((y: string) => y !== x) : getState().sheets.map((y) => y.name).filter((y) => v.includes(y) || y === x))} />;
     case 'table': return <Combobox inline warn={warn} label={f.label} placeholder="pilih sheet atau file" options={tableSheets().map((x) => ({ id: x, label: `sheet ${x}` }))} value={s.other || null} onPick={set} empty="Tidak ada tabel di sheet lain." footer={(close) => <button type="button" className="menu-action" onClick={() => { close(); pickFile(ACCEPT, (x) => void openSecond(x)); }}>Ambil dari file lain</button>} />;

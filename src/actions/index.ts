@@ -4,7 +4,7 @@ const files = import.meta.glob<{ default: ActionDef }>(['./*/*.ts', '!./*/*.test
 const byPath = Object.entries(files).map(([path, m]) => ({ path, a: m.default }));
 
 /** Urutan menu mengikuti docs/FORMULAS.md. */
-const ORDER = `sum average max-min median mode arithmetic sum-row running-total subtotal sumproduct round round-multiple mod
+const ORDER = `sum average max-min median mode weighted arithmetic sum-row plus-minus average-row running-total subtotal sumproduct round round-multiple mod
 sum-by-group average-by-group count-by-group max-by-group sum-if count-if count-filled count-distinct sum-between-dates
 percent-of-total percent-change discount add-tax remove-tax margin target
 lookup lookup-two exists compare-lists range-lookup lookup-last all-matches

@@ -1,5 +1,5 @@
 import type { Scalar } from '../xlsx/patch/types';
-import { a1, colName, quoteSheet, rangeA1 } from '../xlsx/ref';
+import { a1, colName, parseRef, quoteSheet, rangeA1 } from '../xlsx/ref';
 import { detectTable, scalar, xfIndex, type Column, type Source, type Table } from '../detect/table';
 import { isBlank, keyOf, parseDate, parseNumber, toSerial } from '../detect/values';
 import type { Cond, OutCell } from './types';
@@ -16,14 +16,21 @@ export class Ctx {
   get n() { return this.table.r2 - this.table.r1 + 1; }
   get rows() { return Array.from({ length: this.n }, (_, i) => this.table.r1 + i); }
   rowsOf(t: Table) { return Array.from({ length: t.r2 - t.r1 + 1 }, (_, i) => t.r1 + i); }
-  col(c: number, t = this.table): Column { const k = t.columns.find((x) => x.c === c); if (!k) throw new UserError('Kolom yang dipilih sudah tidak ada di tabel.'); return k; }
-  name(c: number, t = this.table) { return this.col(c, t).label; }
+  /** Sel berisi di dalam blok yang dipilih user, misalnya "C5:F5". */
+  cellsIn(area: string) { const x = parseRef(area), out: { r: number; c: number; v: Scalar }[] = []; for (let r = x.r1; r <= x.r2; r++) for (let c = x.c1; c <= x.c2; c++) { const v = this.val(r, c); if (!isBlank(v)) out.push({ r, c, v }); } return out; }
+  col(c: number | string, t = this.table): Column {
+    if (typeof c === 'string') { const cells = this.cellsIn(c), at = cells.find((x) => typeof x.v === 'number') ?? cells[0], x = parseRef(c); return { c: x.c1, name: c, label: c, type: typeof at?.v === 'number' ? 'number' : at ? 'text' : 'empty', filled: cells.length, textNumbers: 0, numStyle: 'en', textDates: 0, dateOrder: 'ymd', samples: [], fmt: at && this.fmt(at.r, at.c), xf: at ? xfIndex(this.cell(at.r, at.c)?.s) : 0 }; }
+    const k = t.columns.find((x) => x.c === c); if (!k) throw new UserError('Kolom yang dipilih sudah tidak ada di tabel.'); return k;
+  }
+  name(c: number | string, t = this.table) { return this.col(c, t).label; }
+  /** Untuk kalimat: "kolom Nilai" atau "sel C5:F5". */
+  where(c: number | string) { return `${typeof c === 'string' ? 'sel' : 'kolom'} ${this.name(c)}`; }
   cell(r: number, c: number, sheet = this.table.sheet) { return this.src.data(sheet)?.cellData?.[r]?.[c] as Parameters<typeof scalar>[0]; }
   val(r: number, c: number, sheet = this.table.sheet): Scalar { return scalar(this.cell(r, c, sheet)); }
   num(r: number, c: number): number { const v = this.val(r, c); return typeof v === 'number' ? v : 0; }
   fmt(r: number, c: number, sheet = this.table.sheet) { return this.src.style(this.cell(r, c, sheet)?.s).n?.pattern; }
   /** Rentang satu kolom di sheet yang sama, dikunci: $E$2:$E$61 */
-  R(c: number, t = this.table) { return rangeA1({ r1: t.r1, c1: c, r2: t.r2, c2: c }, '$').replace(/^([^:]+)$/, '$1:$1'); }
+  R(c: number | string, t = this.table) { if (typeof c === 'string') return rangeA1(parseRef(c), '$'); return rangeA1({ r1: t.r1, c1: c, r2: t.r2, c2: c }, '$').replace(/^([^:]+)$/, '$1:$1'); }
   /** Sama, lengkap dengan nama sheet: Penjualan!$E$2:$E$61 */
   X(c: number, t = this.table) { return `${quoteSheet(t.sheet)}!${this.R(c, t)}`; }
   /** Rujukan ke tabel kedua; nama sheet hanya ditulis kalau beda sheet. */
@@ -34,7 +41,7 @@ export class Ctx {
   copy(r: number, c: number, sheet = this.table.sheet): OutCell { const x = this.cell(r, c, sheet), p = this.src.style(x?.s).n?.pattern; return { v: scalar(x), ...(typeof x?.s === 'string' ? { xf: xfIndex(x.s) } : p ? { fmt: p } : {}) }; }
   header(c: number, t = this.table): OutCell { return { v: this.col(c, t).name || this.col(c, t).label, bold: true }; }
   /** Nilai unik menurut urutan kemunculan; sel kosong dilewati. */
-  unique(c: number, t = this.table): { v: Scalar; r: number }[] { const seen = new Set<string>(), out: { v: Scalar; r: number }[] = []; for (const r of this.rowsOf(t)) { const v = this.val(r, c, t.sheet), k = keyOf(v); if (isBlank(v) || seen.has(k)) continue; seen.add(k); out.push({ v, r }); } return out; }
+  unique(c: number | string, t = this.table): { v: Scalar; r: number }[] { const seen = new Set<string>(), out: { v: Scalar; r: number }[] = []; for (const { r, v } of typeof c === 'string' ? this.cellsIn(c) : this.rowsOf(t).map((r) => ({ r, v: this.val(r, c, t.sheet) }))) { const k = keyOf(v); if (isBlank(v) || seen.has(k)) continue; seen.add(k); out.push({ v, r }); } return out; }
   tableOn(sheet: string) { return detectTable(this.src, sheet); }
 }
 

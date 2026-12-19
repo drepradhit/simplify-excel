@@ -10,10 +10,10 @@ Semua orang yang punya file Excel dan buta rumus: mahasiswa, admin kantor, pemil
 
 ## Alur utama
 
-1. User buka web. Layar kerja langsung muncul: panel kiri dan grid kosong. Area grid jadi tempat drop file.
+1. User buka web. Layar awal cuma berisi judul singkat, tombol **Pilih file**, dan area tarik file. Panel kiri dan grid muncul setelah file masuk. Tombol Kembali di browser menampilkan layar awal lagi tanpa menutup file; Maju atau "Kembali ke [nama file]" membukanya lagi.
 2. User masukin `.xlsx`, `.xlsm`, atau `.csv`. Grid nampilin file itu semirip mungkin dengan Excel.
 3. App nebak baris header dan batas tabel, lalu nunjukin tebakannya. User bisa koreksi.
-4. User pilih **Kategori**, lalu pilih **Mau ngapain**. Bisa juga ngetik di kolom cari, misalnya "umur", "diskon", "vlookup".
+4. Panel menyarankan pekerjaan yang cocok dari judul dan isi kolomnya, misalnya "Hitung nilai akhir dari Tugas, UTS, dan UAS". Kalau tidak ada yang pas, user pilih **Kategori**, lalu pilih **Mau ngapain**. Bisa juga ngetik di kolom cari, misalnya "umur", "diskon", "vlookup".
 5. Form muncul sesuai aksi. Semua isian berupa kalimat dengan dropdown nama kolom, contohnya: "Jumlahkan [Total Harga] untuk tiap [Cabang]".
 6. Preview langsung muncul di grid, sel hasil ditandai. File belum berubah.
 7. User klik **Terapkan**. Bisa lanjut aksi lain, dan bisa **Batalkan** / **Ulangi**.

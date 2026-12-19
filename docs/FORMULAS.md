@@ -18,7 +18,10 @@ Rumus di bawah adalah pola. `[Kolom]` diganti rentang sebenarnya. `X`, `Y`, `n` 
 | Nilai tengah | `MEDIAN([Kolom])` |
 | Nilai yang paling sering muncul | `MODE.SNGL([Kolom])` |
 | Tambah, kurang, kali, atau bagi dua kolom | `[A]*[B]; pembagian: IF([B]=0,"",[A]/[B])` |
+| Nilai akhir dengan bobot | `ROUND([Tugas]*30%+[UTS]*30%+[UAS]*40%,2)`, dikosongkan kalau semua nilainya kosong |
 | Jumlahkan beberapa kolom per baris | `SUM(A2:D2)` |
+| Tambah dan kurangi beberapa kolom per baris | `SUM([Tambah])-SUM([Kurang])` |
+| Rata-rata beberapa kolom per baris | `IF(COUNT(A2:D2)=0,"",AVERAGE(A2:D2))` |
 | Total berjalan (kumulatif) | `SUM(A$2:A2)` |
 | Total hanya dari baris yang tampil setelah difilter | `SUBTOTAL(109,[Kolom])` |
 | Total dari jumlah kali harga | `SUMPRODUCT([Jumlah],[Harga])` |

@@ -88,3 +88,88 @@ for (const [label, file, text] of [
   await page.goto('/'); const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Pilih file' }).click()]);
   await chooser.setFiles(file); await expect(page.getByRole('alert')).toContainText(text);
 });
+
+test('layar awal cuma berisi pilih file, panel muncul setelah file masuk', async ({ app, page }) => {
+  await page.goto('/'); await expect(page.getByRole('button')).toHaveCount(1); await expect(page.getByRole('button', { name: 'Pilih file' })).toBeVisible();
+  await app.open('uji-fitur.xlsx'); await expect(page.getByRole('button', { name: /^Kategori/ })).toBeVisible(); await expect(page.getByRole('button', { name: 'Pilih file' })).toHaveCount(0);
+});
+
+test('blok satu baris beserta sel kosong, hasilnya masuk ke sel kosong itu', async ({ app, page }) => {
+  await app.open('uji-fitur.xlsx'); await page.getByRole('tab', { name: 'Target' }).click();
+  const grid = (await page.locator('.grid').boundingBox())!, X = { B: 152, G: 608, H: 704 };
+  const drag = async (from: number, to: number, row: number) => { const y = grid.y + 10 + 20 * row; await page.mouse.move(grid.x + from, y); await page.mouse.down(); await page.mouse.move(grid.x + to, y, { steps: 8 }); await page.mouse.up(); };
+  // Diblok dulu, baru pilih pekerjaannya
+  await drag(X.B, X.H, 2); await app.task('Hitung', 'Rata-rata'); await app.preview('Rata-rata B2:G2: 2.625.000'); await app.apply();
+  // Diblok tanpa sel kosong: hasilnya di sel sebelahnya dan ikut pindah dengan bloknya, kecuali tempatnya sudah diklik sendiri
+  await drag(X.B, X.G, 4); await app.preview('Preview di sel H4');
+  await drag(X.B, X.G, 3); await app.preview('Preview di sel H3. Rata-rata B3:G3: 2.875.000'); await page.mouse.click(grid.x + X.H, grid.y + 110); await app.preview('Preview di sel H5'); await drag(X.B, X.G, 3); await app.preview('Preview di sel H5. Rata-rata B3:G3'); await page.mouse.click(grid.x + X.H, grid.y + 70); await app.preview('Preview di sel H3'); await app.apply();
+  const { book, bytes } = await app.download();
+  expect(cell(book, 'Target', 'H2')).toEqual({ f: 'AVERAGE($B$2:$G$2)', v: 2625000 }); expect(cell(book, 'Target', 'H3')).toEqual({ f: 'AVERAGE($B$3:$G$3)', v: 2875000 });
+  expect(changedParts('uji-fitur.xlsx', bytes).filter((x) => /worksheets/.test(x))).toHaveLength(1);
+});
+
+test('batalkan tidak memasang preview yang sama lagi, dan isiannya bisa dibuka lagi', async ({ app, page }) => {
+  await app.open('rekap-nilai.xlsx'); await app.task('Urutkan dan saring', 'Kasih peringkat'); await app.preview('Preview di kolom G'); await app.apply();
+  await page.getByRole('button', { name: 'Batalkan' }).click(); await expect(page.locator('.applied')).toContainText('Dibatalkan.');
+  await page.waitForTimeout(1200); await expect(page.locator('.result')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ulangi' }).click(); await expect(page.locator('.applied')).toContainText('sudah masuk ke kolom G'); await page.waitForTimeout(1200); await expect(page.locator('.result')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Batalkan' }).click(); await page.getByRole('button', { name: 'Buka isiannya lagi' }).click(); await app.preview('Preview di kolom G');
+});
+
+test('pintasan undo dan redo di grid memakai riwayat yang sama dengan tombolnya', async ({ app, page }) => {
+  await app.open('rekap-nilai.xlsx'); await app.task('Urutkan dan saring', 'Kasih peringkat'); await app.preview('Preview di kolom G'); await app.apply();
+  const grid = (await page.locator('.grid').boundingBox())!, bar = page.locator('.formula-bar code'), undo = page.getByRole('button', { name: 'Batalkan' }), redo = page.getByRole('button', { name: 'Ulangi' }), at = () => page.mouse.click(grid.x + 300, grid.y + 71);
+  await at(); await expect(bar).toHaveText('60'); await page.keyboard.type('11'); await page.keyboard.press('Enter'); await expect(undo).toHaveAttribute('title', 'Batalkan: Ubah isi sel'); await at(); await expect(bar).toHaveText('11');
+  await page.keyboard.press('ControlOrMeta+z'); await expect(bar).toHaveText('60'); await expect(redo).toBeEnabled(); await expect(undo).toHaveAttribute('title', 'Batalkan: Kasih peringkat');
+  await page.keyboard.press('ControlOrMeta+z'); await expect(undo).toBeDisabled();
+  await page.keyboard.press('ControlOrMeta+Shift+z'); await page.keyboard.press('ControlOrMeta+Shift+z'); await expect(redo).toBeDisabled();
+  const { book } = await app.download(); expect(cell(book, 'Nilai', 'C2').v).toBe(11); expect(cell(book, 'Nilai', 'G2').f).toContain('RANK');
+});
+
+test('saran nilai akhir: bobot kebaca dari file, hasilnya rumus, lanjut ke saran berikutnya', async ({ app, page }) => {
+  await app.open('uji-fitur.xlsx'); await page.getByRole('tab', { name: 'Nilai' }).click();
+  await page.getByRole('button', { name: /^Hitung nilai akhir dari Tugas, UTS, dan UAS/ }).click(); await app.preview('Preview di kolom G');
+  await expect(page.getByRole('textbox', { name: 'Bobot 3' })).toHaveValue('40');
+  await page.getByRole('textbox', { name: 'Bobot 3' }).fill('50'); await expect(page.getByRole('alert')).toContainText('110%'); await page.getByRole('textbox', { name: 'Bobot 1' }).fill('20'); await app.preview('Preview di kolom G'); await app.apply();
+  await page.getByRole('button', { name: /^Beri peringkat dari Nilai Akhir/ }).click(); await app.preview('Preview di kolom H'); await app.apply();
+  const { book } = await app.download(); expect(cell(book, 'Nilai', 'G2')).toEqual({ f: 'IF(COUNT(C2:E2)=0,"",ROUND(C2*20%+D2*30%+E2*50%,2))', v: 72.7 }); expect(cell(book, 'Nilai', 'H2').f).toContain('RANK');
+});
+
+for (const mod of ['Meta', 'Control']) test(`${mod}+Z jalan di grid, di kotak cari, dan saat hasilnya masih preview`, async ({ app, page }) => {
+  await app.open('rekap-nilai.xlsx'); const redo = page.getByRole('button', { name: 'Ulangi' }), undo = page.getByRole('button', { name: 'Batalkan' }), grid = (await page.locator('.grid').boundingBox())!, bar = page.locator('.formula-bar code');
+  await app.task('Urutkan dan saring', 'Kasih peringkat'); await app.preview('Preview di kolom G');
+  await page.keyboard.press(`${mod}+z`); await expect(page.locator('.applied')).toContainText('Preview ditutup'); await expect(undo).toBeDisabled();
+  await page.keyboard.press(`${mod}+Shift+z`); await app.preview('Preview di kolom G'); await app.apply();
+  await page.getByRole('combobox', { name: /Cari pekerjaan/ }).click(); await page.keyboard.press(`${mod}+z`); await expect(page.locator('.applied')).toContainText('Dibatalkan.'); await page.keyboard.press('Escape');
+  await page.mouse.click(grid.x + 300, grid.y + 71); await page.keyboard.type('11'); await page.keyboard.press('Enter'); await expect(undo).toBeEnabled();
+  await page.keyboard.press(`${mod}+z`); await expect(redo).toBeEnabled(); await page.mouse.click(grid.x + 300, grid.y + 71); await expect(bar).toHaveText('60');
+});
+
+test('klik dobel sel tanpa mengetik tidak menahan undo, dan undo saat mengetik hanya mengubah teksnya', async ({ app, page }) => {
+  await app.open('rekap-nilai.xlsx'); const grid = (await page.locator('.grid').boundingBox())!, bar = page.locator('.formula-bar code'), undo = page.getByRole('button', { name: 'Batalkan' }), redo = page.getByRole('button', { name: 'Ulangi' }), x = grid.x + 300, y = grid.y + 71;
+  await page.mouse.click(x, y); await expect(bar).toHaveText('60'); await page.keyboard.type('11'); await page.keyboard.press('Enter'); await expect(undo).toBeEnabled();
+  await page.mouse.dblclick(x, y); await page.keyboard.press('ControlOrMeta+z'); await expect(bar).toHaveText('60'); await expect(redo).toBeEnabled();
+  await page.mouse.dblclick(x, y); await page.keyboard.press('ControlOrMeta+Shift+z'); await expect(bar).toHaveText('11'); await expect(undo).toBeEnabled();
+  await page.mouse.dblclick(x, y); await page.keyboard.type('5'); await page.keyboard.press('ControlOrMeta+z'); await page.keyboard.press('Escape'); await expect(undo).toBeEnabled(); await expect(bar).toHaveText('11');
+});
+
+test('file yang ditarik memunculkan keadaan siap dilepas, lalu terbuka saat dilepas', async ({ page }) => {
+  await page.goto('/'); const start = page.locator('.start-page'), data = await page.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(['Nama,Nilai\nA,1\nB,2'], 'kecil.csv', { type: 'text/csv' })); return d; });
+  await page.dispatchEvent('.drop', 'dragenter', { dataTransfer: data }); await expect(start).toHaveClass(/over/); await expect(page.getByText('Lepas filenya di sini')).toBeVisible();
+  await page.dispatchEvent('.drop', 'dragleave', { dataTransfer: data }); await expect(start).not.toHaveClass(/over/);
+  await page.dispatchEvent('.drop', 'dragenter', { dataTransfer: data }); await page.dispatchEvent('.drop', 'drop', { dataTransfer: data }); await expect(page.getByRole('tab').first()).toBeVisible(); await expect(start).toHaveCount(0);
+});
+
+test('Kembali lalu Maju di browser tidak menghilangkan file dan pekerjaannya', async ({ app, page }) => {
+  await app.open('rekap-nilai.xlsx'); const start = page.locator('.start-page'), undo = page.getByRole('button', { name: 'Batalkan' }); await expect(start).toHaveCount(0);
+  await app.task('Urutkan dan saring', 'Kasih peringkat'); await app.preview('Preview di kolom G'); await app.apply();
+  await page.evaluate(() => history.back()); await expect(start).toBeVisible(); await expect(undo).toHaveCount(0); await page.keyboard.press('ControlOrMeta+z'); await page.keyboard.type('99');
+  await page.evaluate(() => history.forward()); await expect(start).toHaveCount(0); await expect(undo).toBeEnabled(); await expect(page.locator('.applied')).toContainText('sudah masuk ke kolom G');
+  await page.evaluate(() => history.back()); await page.getByRole('button', { name: 'Kembali ke rekap-nilai.xlsx' }).click(); await expect(start).toHaveCount(0);
+  const { book } = await app.download(); expect(cell(book, 'Nilai', 'G2').f).toContain('RANK'); expect(cell(book, 'Nilai', 'A1').v).not.toBe(99);
+  // File lain dibuka dari layar awal, lalu Kembali dan Maju lagi
+  await page.evaluate(() => history.back()); const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Pilih file' }).click()]); await chooser.setFiles(fixture('stok-barang.xlsx'));
+  await expect(page.locator('.file')).toHaveText('stok-barang.xlsx'); await expect(start).toHaveCount(0); await page.evaluate(() => history.back()); await expect(start).toBeVisible(); await page.evaluate(() => history.forward()); await expect(start).toHaveCount(0); await expect(page.locator('.file')).toHaveText('stok-barang.xlsx');
+});
+
+test('layar memuat bawaan grid tidak menutupi layar awal', async ({ app, page }) => { await app.open('stok-barang.xlsx'); await expect(page.locator('.start-page')).toHaveCount(0); expect(await page.locator('.sheet').evaluate((e) => getComputedStyle(e).isolation)).toBe('isolate'); });

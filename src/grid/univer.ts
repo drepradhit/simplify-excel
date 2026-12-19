@@ -14,9 +14,9 @@ import { UniverSheetsDrawingPreset } from '@univerjs/preset-sheets-drawing';
 import { UniverSheetsHyperLinkPreset } from '@univerjs/preset-sheets-hyper-link';
 import { UniverSheetsNotePreset } from '@univerjs/preset-sheets-note';
 import { FormulaDataModel } from '@univerjs/engine-formula';
-import { IContextService, IUniverInstanceService, LifecycleService, LifecycleStages } from '@univerjs/core';
+import { EDITOR_ACTIVATED, IContextService, IUniverInstanceService, LifecycleService, LifecycleStages } from '@univerjs/core';
 import { SheetInterceptorService, SheetsSelectionsService, INTERCEPTOR_POINT } from '@univerjs/sheets';
-import { CellAlertManagerService } from '@univerjs/sheets-ui';
+import { CellAlertManagerService, IEditorBridgeService } from '@univerjs/sheets-ui';
 import { DISABLE_AUTO_FOCUS_KEY } from '@univerjs/ui';
 import { SheetsNoteModel } from '@univerjs/sheets-note';
 import core from '@univerjs/preset-sheets-core/locales/id-ID';
@@ -218,16 +218,23 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
   let before: { sheet: string; cells: Matrix } | null = null,
     widthBefore: { sheet: string; c: number; px: number }[] = [];
   const nameOf = (id: string) => snap().sheets[id]?.name ?? '';
+  // Riwayat bawaan Univer tidak tahu hasil Terapkan, jadi semua undo dan redo di grid dialihkan ke riwayat aplikasi.
+  // Keduanya punya event sendiri dan tidak pernah lewat BeforeCommandExecute. Saat mengetik di sel, undo tetap milik teksnya
+  // Klik dobel membuka kolom ketik tanpa mengubah apa pun. Selama belum ada yang diketik, undo tetap milik riwayat file
+  const open = () => injector.get(IContextService).getContextValue(EDITOR_ACTIVATED);
+  const editing = () => open() && injector.get(IEditorBridgeService).getEditorDirty();
+  const ours = (run: () => void) => (e: { cancel?: boolean }) => {
+    if (!loaded || editing()) return;
+    e.cancel = true;
+    run();
+  };
+  api.addEvent(api.Event.BeforeUndo, ours(on.undo));
+  api.addEvent(api.Event.BeforeRedo, ours(on.redo));
   api.addEvent(api.Event.BeforeCommandExecute, (e) => {
     if (internal || !loaded) return;
     const { id } = e;
     const p = e.params as any;
     const opt = e.options as any;
-    if (id === 'univer.command.undo' || id === 'univer.command.redo') {
-      e.cancel = true;
-      (id.endsWith('undo') ? on.undo : on.redo)();
-      return;
-    }
     if (!/^(sheet|data-validation|sheets?-?\w*)\.(mutation)\./.test(id) || p?.unitId !== UNIT) return;
     if (opt?.fromFormula || (opt?.onlyLocal && id !== 'sheet.mutation.set-range-values')) return;
     if (!ALLOWED.test(id)) {
@@ -339,6 +346,10 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
 
   const self = {
     api,
+    /** Sedang mengetik di dalam sel. */
+    editing,
+    /** Tutup kolom ketik yang terbuka tanpa isi baru. */
+    async stopEditing() { if (open() && !editing()) await api.getActiveWorkbook()?.abortEditingAsync(); },
     load(data: IWorkbookData) {
       self.clearMarks();
       loaded = false;
@@ -383,6 +394,9 @@ export function createGrid(container: HTMLElement, on: GridEvents) {
     },
     reveal(sheet: string, r: number, c: number) {
       self.activate(sheet);
+      // Baris dan kolom terakhir di layar biasanya terpotong, jadi belum dihitung terlihat
+      const v = wb().getActiveSheet().getVisibleRange();
+      if (v && r >= v.startRow && r < v.endRow && c >= v.startColumn && c < v.endColumn) return;
       wb()
         .getActiveSheet()
         .scrollToCell(Math.max(0, r - 2), Math.max(0, c - 4));

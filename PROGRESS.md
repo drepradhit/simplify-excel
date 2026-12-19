@@ -10,7 +10,7 @@ Terakhir diperbarui: 17 Desember 2026
 | 1. Logo dan kerangka UI | Selesai |
 | 2. Lima aksi pertama dari awal sampai download | Selesai |
 | 3. Preview semirip Excel | Selesai, kecuali pembandingan dengan Excel asli |
-| 4. Semua aksi siap pakai | Selesai: 107 aksi |
+| 4. Semua aksi siap pakai | Selesai: 110 aksi |
 | 5. Semua fungsi Excel | Selesai: 496 fungsi didukung, 31 tampil dengan alasannya |
 | 6. Rapikan | Selesai, kecuali dipasang ke hosting (belum ada izin publikasi) |
 
@@ -19,7 +19,13 @@ Terakhir diperbarui: 17 Desember 2026
 | Keputusan | Alasan |
 |---|---|
 | Titik "Berhenti" di roadmap dilewati | Permintaan user, 17 Desember 2026: selesaikan tanpa berhenti dan tanpa bertanya |
-| Logo konsep 2, "Rumus yang diringkas" (tanda kurung rumus mengapit satu sel) | Dipilih Claude: paling khas produk ini dan masih jelas di 16px. Konsep lain ada di `logo/` |
+| Logo: satu sel bercelah `=` yang terbaca S, dengan kotak pegangan sel di pojok | Logo lama ditolak user 17 Desember 2026. Bentuk baru dipilih Claude, alasannya di `docs/LOGO.md` |
+| Layar awal cuma berisi area pilih file; panel dan grid muncul setelah file masuk | Diminta user 17 Desember 2026, menggantikan susunan lama |
+| Layar awal cuma satu kotak file di tengah, tanpa contoh hasil dan bidang hijau | Bidang hijaunya diminta dihapus user 17 Desember 2026 |
+| Saran dibuat dari aturan nama dan isi kolom (`src/actions/suggest.ts`), bukan AI | Isi file tidak boleh dikirim ke server |
+| Setelah Batalkan atau Ulangi, preview tidak dipasang lagi | Hasilnya muncul di tempat yang sama, jadi terlihat seperti tidak jadi dibatalkan |
+| Undo dan redo bawaan Univer dialihkan ke riwayat aplikasi lewat `BeforeUndo` dan `BeforeRedo` | Riwayat Univer tidak tahu hasil Terapkan. `BeforeCommandExecute` tidak pernah terkirim untuk keduanya |
+| Blok sel di grid dipakai sebagai yang dihitung untuk 10 aksi berhasil angka, sel kosong di ujungnya jadi tempat hasil | Diminta user. Sebelumnya hanya klik judul kolom yang dibaca |
 | Logo jadi satu-satunya pengecualian aturan hijau; item terpilih di menu pakai abu-abu dan centang | Disetujui user |
 | Konverter sendiri, bukan `@zwight/luckyexcel` | Di fixture: luckyexcel crash di file bergrafik, kolom 30,71 jadi 244px (Excel 215px), shrink to fit dan catatan hilang |
 | Parser XML buatan sendiri (`src/xlsx/xml.ts`) | DOMParser tidak ada di Web Worker; sheetData dibaca streaming, sisanya sebagai pohon kecil |
@@ -59,6 +65,10 @@ Terakhir diperbarui: 17 Desember 2026
 
 ## Belum bisa
 
+- File yang terbuka cuma ada di memori tab. Muat ulang atau keluar dari web-nya tetap menutup file; kalau ada perubahan yang belum di-download, browser memberi peringatan.
+- Saran memakai aturan judul kolom (Indonesia dan sebagian Inggris), lalu isi kolom kalau judulnya asing. Sudah dites di 17 susunan tabel kantor karangan, belum di file kantor asli. Judul singkatan sendiri bisa menghasilkan saran yang umum saja, dan satu kolom angka yang dipilih belum tentu yang paling penting.
+- Blok terpisah (Cmd/Ctrl+klik beberapa tempat): hanya blok terakhir yang dihitung.
+- Blok beberapa baris sekaligus menghasilkan satu angka untuk seluruh blok, bukan satu angka per baris.
 - **Belum pernah dibuka di Excel asli.** Excel tidak ada di komputer ini, dan LibreOffice tidak diizinkan jalan. File hasil hanya diperiksa lewat ExcelJS dan pembandingan isi ZIP.
 - 31 fungsi terbatas (kubus data, harga saham, terjemahan, dan sejenisnya) butuh layanan atau koneksi yang tidak ada di browser.
 - Nilai acuan tes fungsi ditulis dari ingatan tentang contoh Microsoft atau dihitung sendiri, tidak disalin langsung dari halamannya. Daftar nama fungsi dicocokkan kata per kata hanya untuk A sampai LET.

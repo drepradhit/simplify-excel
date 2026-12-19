@@ -1,20 +1,24 @@
 import type { Scalar } from '../xlsx/patch/types';
 import { a1 } from '../xlsx/ref';
-import { compare, isBlank, keyOf, toSerial } from '../detect/values';
+import { compare, isBlank, keyOf, numberStyle, toSerial } from '../detect/values';
 import type { Ctx } from './ctx';
 import { colName, test } from './ctx';
 import type { Cond, Field, Issue, OutCell, OutSheet } from './types';
 
-type Opt = { optional?: boolean; when?: (i: any) => boolean };
+type Opt = { optional?: boolean; area?: boolean; when?: (i: any) => boolean };
 export const numCol = (label = 'Kolom angka', match?: RegExp, o: Opt = {}): Field => ({ kind: 'col', type: 'number', label, match, ...o });
 export const dateCol = (label = 'Kolom tanggal', match?: RegExp, o: Opt = {}): Field => ({ kind: 'col', type: 'date', label, match, ...o });
 export const anyCol = (label = 'Kolom', match?: RegExp, o: Opt = {}): Field => ({ kind: 'col', label, match, ...o });
 export const otherCol = (label: string, same?: string): Field => ({ kind: 'col', from: 'other', label, same });
 
 export const RE = {
-  total: /total|jumlah harga|omzet|omset|nilai|nominal|diterima|amount|sales|penjualan/i, qty: /^(jumlah|qty|kuantitas|quantity|banyak|unit|pcs)/i, price: /harga|price|tarif/i,
-  group: /cabang|divisi|kelas|kategori|kota|wilayah|bagian|departemen|jenis|grup|kelompok|status/i, name: /nama|name|siswa|karyawan|pelanggan|customer/i, code: /kode|id\b|sku|nik|nis|no\.?\s/i,
-  born: /lahir|masuk|mulai|birth|join/i, due: /jatuh tempo|due|tenggat|batas/i, start: /masuk|mulai|awal|start|datang/i, end: /pulang|selesai|akhir|keluar|end/i, cost: /modal|beli|hpp|cost/i, sell: /jual|sell/i, phone: /hp|telp|telepon|phone|wa\b|whatsapp/i,
+  total: /total|jumlah harga|omzet|omset|nilai|nominal|diterima|amount|sales|penjualan|revenue|tagihan|gaji bersih|\bthp\b|take home/i, qty: /^(jumlah|jml|qty|kuantitas|quantity|banyak|units?\b(?! kerja)|pcs)/i, price: /harga|\bhrg\b|price|tarif/i,
+  group: /cabang|divisi|kelas|kategori|kota|wilayah|bagian|departemen|jenis|grup|kelompok|status|region|area|jabatan|unit kerja|department|category|product|produk|akun|vendor|supplier|pemasok|kurir|outlet|toko|customer|pelanggan|\bpic\b/i, name: /nama|name|siswa|karyawan|pelanggan|customer/i, code: /kode|id\b|sku|nik|nis|no\.?\s/i,
+  /** Komponen nilai sekolah, dan kolom yang berisi nilai gabungannya. */
+  score: /\b(tugas|pr|uh|ph|ulangan|kuis|quiz|uts|uas|pts|pas|sts|sas|ujian|praktik|praktek|praktikum|harian|sikap|kehadiran|proyek|projek|portofolio|presentasi|formatif|sumatif|mid|final)\s*\d*\b/i, final: /nilai\s*akhir|rata-?\s?rata|rerata|^(total\s*)?(nilai|skor|score)$/i,
+  /** Kolom yang menambah dan yang mengurangi, di daftar gaji dan kartu stok. */
+  plus: /^(gaji pokok|gapok|basic|upah|tunj|uang |lembur|overtime|bonus|insentif|komisi|thr|stok awal|saldo awal|masuk|penambahan)/i, minus: /^(pot|bpjs|pph|pajak|kasbon|denda|pinjaman|iuran|keluar|terpakai|retur|rusak|pengurangan)/i,
+  born: /lahir|masuk|mulai|birth|join/i, due: /jatuh tempo|due|tenggat|batas|berakhir|kada?luarsa|expired?/i, start: /masuk|mulai|awal|start|datang|check\s*-?in|kirim/i, end: /pulang|selesai|akhir|keluar|\bend|check\s*-?out|sampai|terima/i, cost: /modal|beli|hpp|cost/i, sell: /jual|sell/i, phone: /\bhp\b|handphone|telp|telepon|phone|\bwa\b|whatsapp/i,
 };
 
 /** Kelompok yang hanya beda spasi, dan baris tanpa kelompok. */
@@ -55,6 +59,10 @@ export function indexOf(c: Ctx, col: number, t = c.table): Map<string, number[]>
 }
 const memo = new WeakMap<Ctx, Map<string, unknown>>();
 export function once<T>(c: Ctx, key: string, fn: () => T): T { let m = memo.get(c); if (!m) memo.set(c, (m = new Map())); if (!m.has(key)) m.set(key, fn()); return m.get(key) as T; }
+/** Beberapa sel di satu baris. Yang bersebelahan ditulis sebagai satu rentang. */
+export const span = (c: Ctx, r: number, cols: number[]) => { const k = [...cols].sort((a, b) => a - b); return k.every((x, j) => !j || x === k[j - 1]! + 1) && k.length > 1 ? `${c.at(r, k[0]!)}:${c.at(r, k.at(-1)!)}` : k.map((x) => c.at(r, x)).join(','); };
+/** Ada teks yang tidak bisa dikalikan Excel. Teks seperti "94" tetap terbaca 94, tapi "izin" atau "94,5" belum tentu. */
+export const hasWords = (c: Ctx, col: number) => c.rows.some((r) => { const v = c.val(r, col); return typeof v === 'string' && numberStyle(v) !== 'plain'; });
 export const ifBlank = (ref: string, f: string) => `=IF(${ref}="","",${f})`;
 export const text = (v: Scalar) => (v === null ? '' : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v));
 

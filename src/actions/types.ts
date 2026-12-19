@@ -12,10 +12,11 @@ export type Op = '=' | '<>' | '>' | '>=' | '<' | '<=' | 'contains' | 'starts' | 
 export interface Cond { c: number | null; op: Op; v: string }
 export interface Level { min: string; label: string }
 export interface Pair { from: string; to: string }
+export interface Weight { c: number | null; w: number | null }
 
 interface Base { label: string; optional?: boolean; when?: (i: Input) => boolean }
 export type Field =
-  | (Base & { kind: 'col'; type?: 'number' | 'date' | 'text'; from?: 'other'; match?: RegExp; /** Kolom tabel lain yang biasanya bernama sama dengan kolom di isian ini. */ same?: string })
+  | (Base & { kind: 'col'; type?: 'number' | 'date' | 'text'; from?: 'other'; match?: RegExp; /** Kolom tabel lain yang biasanya bernama sama dengan kolom di isian ini. */ same?: string; /** Boleh diisi blok sel dari grid, ditulis sebagai alamat: "C5:F5". */ area?: boolean })
   | (Base & { kind: 'cols'; type?: 'number' | 'date' | 'text'; from?: 'other'; min?: number; all?: boolean })
   | (Base & { kind: 'num'; value?: number; min?: number; max?: number; int?: boolean; suffix?: string })
   | (Base & { kind: 'text'; value?: string; space?: boolean })
@@ -24,6 +25,7 @@ export type Field =
   | (Base & { kind: 'conds' })
   | (Base & { kind: 'levels'; value: Level[] })
   | (Base & { kind: 'pairs' })
+  | (Base & { kind: 'weights'; value: (c: Ctx) => Weight[] })
   | (Base & { kind: 'table' })
   | (Base & { kind: 'sheets' })
   | (Base & { kind: 'dates' })

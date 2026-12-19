@@ -46,7 +46,7 @@ export function setup(a: ActionDef, sheets: Record<string, Rows>, input: Input, 
   const src = source(sheets), names = Object.keys(sheets), table = detectTable(src, names[0]!)!, other = o.other || names[1] ? detectTable(src, o.other ?? names[1]!) : null;
   const ctx = new Ctx(src, table, other, o.excel ?? 'old', o.today ? new Date(`${o.today}T00:00:00Z`) : new Date());
   // Di tes, kolom ditulis dengan namanya
-  const col = (f: Field, x: any) => { if (typeof x !== 'string') return x; const T = 'from' in f && f.from === 'other' ? other! : table, k = T.columns.find((q) => q.name === x || q.label === x); return k ? k.c : colIndex(x); };
+  const col = (f: Field, x: any) => { if (typeof x !== 'string' || x.includes(':')) return x; const T = 'from' in f && f.from === 'other' ? other! : table, k = T.columns.find((q) => q.name === x || q.label === x); return k ? k.c : colIndex(x); };
   const i = { ...defaults(a, ctx) };
   for (const [k, v] of Object.entries(input)) { const f = a.fields[k]!; i[k] = f.kind === 'col' ? col(f, v) : f.kind === 'cols' ? (v as any[]).map((x) => col(f, x)) : f.kind === 'conds' ? (v as any[]).map((x) => ({ v: '', ...x, c: col(f, x.c) })) : v; }
   return { ctx, input: i, issues: check(a, i, ctx) };
